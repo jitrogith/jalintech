@@ -1,0 +1,11 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/$(whoami)/public_html/jalintech.com
+    - /bin/mkdir -p $DEPLOYPATH/src $DEPLOYPATH/public_web $DEPLOYPATH/uploads/templates $DEPLOYPATH/uploads/portfolio $DEPLOYPATH/uploads/settings $DEPLOYPATH/tmp
+    - /bin/cp -R src/. $DEPLOYPATH/src/
+    - /bin/cp -R public_web/. $DEPLOYPATH/public_web/
+    - /bin/cp package.json $DEPLOYPATH/package.json
+    - /bin/cp package-lock.json $DEPLOYPATH/package-lock.json
+    - /bin/cp .env.production.example $DEPLOYPATH/.env.production.example
+    - /bin/touch $DEPLOYPATH/tmp/restart.txt

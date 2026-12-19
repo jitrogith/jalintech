@@ -1,0 +1,49 @@
+const bcrypt = require('bcryptjs');
+const { User } = require('../models');
+const { COOKIE_NAME, signToken, getCookieOptions } = require('../utils/jwt');
+const { ok, fail } = require('../utils/apiResponse');
+
+async function login(req, res, next) {
+  try {
+    const { email, password } = req.body;
+    const user = await User.findOne({ where: { email: email.toLowerCase() } });
+    if (!user || !user.is_active) {
+      return fail(res, 'Invalid email or password', 401);
+    }
+
+    const valid = await bcrypt.compare(password, user.password_hash);
+    if (!valid) {
+      return fail(res, 'Invalid email or password', 401);
+    }
+
+    await user.update({ last_login_at: new Date() });
+
+    const token = signToken(user);
+    res.cookie(COOKIE_NAME, token, getCookieOptions(req));
+
+    return ok(
+      res,
+      {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+      'Signed in successfully'
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function logout(req, res) {
+  const opts = getCookieOptions(req);
+  res.clearCookie(COOKIE_NAME, { path: '/', httpOnly: opts.httpOnly, secure: opts.secure, sameSite: opts.sameSite });
+  return ok(res, null, 'Signed out successfully');
+}
+
+async function me(req, res) {
+  return ok(res, req.user, 'Authenticated');
+}
+
+module.exports = { login, logout, me };

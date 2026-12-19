@@ -1,0 +1,40 @@
+name: Deploy JalinTech Hosting Files to Rumahweb
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout hosting repository
+        uses: actions/checkout@v4
+
+      - name: Trigger Passenger restart marker
+        run: |
+          mkdir -p tmp
+          date -u +"Deployed at %Y-%m-%dT%H:%M:%SZ" > tmp/restart.txt
+
+      - name: Upload to Rumahweb public_html/jalintech.com via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./
+          server-dir: /public_html/jalintech.com/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            .cpanel.yml
+            .env
+            .htaccess
+            node_modules/**
+            uploads/**
+            *.zip
