@@ -46,4 +46,30 @@ async function me(req, res) {
   return ok(res, req.user, 'Authenticated');
 }
 
-module.exports = { login, logout, me };
+async function changePassword(req, res, next) {
+  try {
+    const { current_password, new_password } = req.body;
+    const user = await User.findByPk(req.user.id);
+    if (!user || !user.is_active) {
+      return fail(res, 'Account not found', 404);
+    }
+
+    const valid = await bcrypt.compare(current_password, user.password_hash);
+    if (!valid) {
+      return fail(res, 'Password saat ini tidak sesuai', 400);
+    }
+
+    if (current_password === new_password) {
+      return fail(res, 'Password baru tidak boleh sama dengan password lama', 400);
+    }
+
+    const passwordHash = await bcrypt.hash(new_password, 12);
+    await user.update({ password_hash: passwordHash });
+
+    return ok(res, null, 'Password admin berhasil diperbarui');
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { login, logout, me, changePassword };

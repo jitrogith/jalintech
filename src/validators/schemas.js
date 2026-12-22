@@ -5,6 +5,11 @@ const loginSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
+const changePasswordSchema = z.object({
+  current_password: z.string().min(1, 'Password saat ini wajib diisi'),
+  new_password: z.string().min(8, 'Password baru minimal 8 karakter').max(128),
+});
+
 const categorySchema = z.object({
   name: z.string().trim().min(2, 'Category name is required').max(120),
   slug: z.string().trim().max(140).optional(),
@@ -63,6 +68,7 @@ const inquiryNoteSchema = z.object({
 
 module.exports = {
   loginSchema,
+  changePasswordSchema,
   categorySchema,
   serviceSchema,
   pricingSchema,

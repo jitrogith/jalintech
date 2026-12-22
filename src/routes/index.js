@@ -7,6 +7,7 @@ const createUploadMiddleware = require('../middleware/upload');
 const { authLimiter, inquiryLimiter } = require('../middleware/rateLimiter');
 const {
   loginSchema,
+  changePasswordSchema,
   categorySchema,
   serviceSchema,
   pricingSchema,
@@ -74,6 +75,7 @@ router.get('/health', async (_req, res) => {
 router.post('/auth/login', authLimiter, validate(loginSchema), authCtrl.login);
 router.post('/auth/logout', authCtrl.logout);
 router.get('/auth/me', authenticate, authCtrl.me);
+router.put('/auth/change-password', authenticate, validate(changePasswordSchema), authCtrl.changePassword);
 
 // Public read endpoints (published records only)
 router.get('/templates', templateCtrl.listPublic);
