@@ -22,12 +22,14 @@ const pricingCtrl = require('../controllers/pricingController');
 const portfolioCtrl = require('../controllers/portfolioController');
 const inquiryCtrl = require('../controllers/inquiryController');
 const settingsCtrl = require('../controllers/settingsController');
+const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
 const adminRoutes = require('./adminRoutes');
 
 const router = express.Router();
 const uploadTemplate = createUploadMiddleware('templates');
 const uploadPortfolio = createUploadMiddleware('portfolio');
 const uploadSettings = createUploadMiddleware('settings');
+const uploadClientWebsite = createUploadMiddleware('client-websites');
 
 // Health check
 router.get('/health', async (_req, res) => {
@@ -82,6 +84,8 @@ router.get('/pricing', pricingCtrl.listPublic);
 router.get('/portfolio', portfolioCtrl.listPublic);
 router.get('/portfolio/:slug', portfolioCtrl.getBySlugPublic);
 router.get('/settings', settingsCtrl.getSettings);
+router.get('/client-websites', clientWebsiteCtrl.listPublic);
+router.get('/client-websites/:subdomain', clientWebsiteCtrl.getBySubdomainPublic);
 
 // Public inquiry submission
 router.post('/inquiries', inquiryLimiter, validate(inquiryCreateSchema), inquiryCtrl.createPublic);
@@ -152,6 +156,23 @@ router.put('/inquiries/:id', authenticate, authorize(adminRoles), validate(inqui
 router.delete('/inquiries/:id', authenticate, authorize(deleteRoles), inquiryCtrl.remove);
 
 router.put('/settings', authenticate, authorize(deleteRoles), uploadSettings.single('logo'), settingsCtrl.updateSettings);
+
+router.get('/client-websites-admin', authenticate, authorize(adminRoles), clientWebsiteCtrl.listAdmin);
+router.post(
+  '/client-websites',
+  authenticate,
+  authorize(adminRoles),
+  uploadClientWebsite.single('logo'),
+  clientWebsiteCtrl.create
+);
+router.put(
+  '/client-websites/:id',
+  authenticate,
+  authorize(adminRoles),
+  uploadClientWebsite.single('logo'),
+  clientWebsiteCtrl.update
+);
+router.delete('/client-websites/:id', authenticate, authorize(deleteRoles), clientWebsiteCtrl.remove);
 
 // Namespaced Admin Dashboard Routes
 router.use('/admin', adminRoutes);

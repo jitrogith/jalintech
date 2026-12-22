@@ -19,12 +19,14 @@ const pricingCtrl = require('../controllers/pricingController');
 const portfolioCtrl = require('../controllers/portfolioController');
 const inquiryCtrl = require('../controllers/inquiryController');
 const settingsCtrl = require('../controllers/settingsController');
+const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
 
 const router = express.Router();
 
 const uploadTemplate = createUploadMiddleware('templates');
 const uploadPortfolio = createUploadMiddleware('portfolio');
 const uploadSettings = createUploadMiddleware('settings');
+const uploadClientWebsite = createUploadMiddleware('client-websites');
 
 router.use(authenticate);
 router.use(authorize(['super_admin', 'admin', 'editor']));
@@ -101,5 +103,11 @@ router.delete('/inquiries/:id', authorize(['super_admin', 'admin']), inquiryCtrl
 // Website Settings
 router.get('/settings', settingsCtrl.getSettings);
 router.put('/settings', authorize(['super_admin', 'admin']), uploadSettings.single('logo'), settingsCtrl.updateSettings);
+
+// Client Websites Builder CRUD
+router.get('/client-websites', clientWebsiteCtrl.listAdmin);
+router.post('/client-websites', uploadClientWebsite.single('logo'), clientWebsiteCtrl.create);
+router.put('/client-websites/:id', uploadClientWebsite.single('logo'), clientWebsiteCtrl.update);
+router.delete('/client-websites/:id', authorize(['super_admin', 'admin']), clientWebsiteCtrl.remove);
 
 module.exports = router;

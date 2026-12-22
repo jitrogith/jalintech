@@ -1,4 +1,4 @@
-const { Inquiry, Template, PortfolioProject, Service, PricingPackage } = require('../models');
+const { Inquiry, Template, PortfolioProject, Service, PricingPackage, ClientWebsite } = require('../models');
 const { ok } = require('../utils/apiResponse');
 
 async function getOverview(_req, res, next) {
@@ -11,6 +11,7 @@ async function getOverview(_req, res, next) {
       totalPortfolio,
       totalServices,
       totalPricing,
+      totalClientWebsites,
       recentInquiries,
     ] = await Promise.all([
       Inquiry.count(),
@@ -20,6 +21,7 @@ async function getOverview(_req, res, next) {
       PortfolioProject.count(),
       Service.count(),
       PricingPackage.count(),
+      ClientWebsite.count(),
       Inquiry.findAll({
         order: [['created_at', 'DESC']],
         limit: 5,
@@ -35,6 +37,7 @@ async function getOverview(_req, res, next) {
         totalPortfolio,
         totalServices,
         totalPricing,
+        totalClientWebsites,
       },
       recentInquiries,
     });

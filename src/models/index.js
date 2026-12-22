@@ -13,6 +13,7 @@ const PortfolioImage = require('./PortfolioImage')(sequelize);
 const Inquiry = require('./Inquiry')(sequelize);
 const InquiryNote = require('./InquiryNote')(sequelize);
 const WebsiteSetting = require('./WebsiteSetting')(sequelize);
+const ClientWebsite = require('./ClientWebsite')(sequelize);
 
 // Associations
 Category.hasMany(Template, { foreignKey: 'category_id', as: 'templates' });
@@ -56,6 +57,9 @@ InquiryNote.belongsTo(Inquiry, { foreignKey: 'inquiry_id', as: 'inquiry' });
 User.hasMany(InquiryNote, { foreignKey: 'user_id', as: 'inquiryNotes' });
 InquiryNote.belongsTo(User, { foreignKey: 'user_id', as: 'author' });
 
+Category.hasMany(ClientWebsite, { foreignKey: 'category_id', as: 'clientWebsites' });
+ClientWebsite.belongsTo(Category, { foreignKey: 'category_id', as: 'category' });
+
 module.exports = {
   sequelize,
   User,
@@ -71,4 +75,5 @@ module.exports = {
   Inquiry,
   InquiryNote,
   WebsiteSetting,
+  ClientWebsite,
 };
