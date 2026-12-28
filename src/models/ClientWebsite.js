@@ -1,4 +1,5 @@
 const { DataTypes } = require('sequelize');
+const { jsonColumn } = require('../utils/jsonColumn');
 
 module.exports = (sequelize) => {
   return sequelize.define(
@@ -14,6 +15,7 @@ module.exports = (sequelize) => {
       phone: { type: DataTypes.STRING(60), allowNull: false },
       tagline: { type: DataTypes.STRING(255), allowNull: true },
       description: { type: DataTypes.TEXT, allowNull: true },
+      custom_config: jsonColumn(DataTypes, 'custom_config', {}),
       is_published: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     },
     { tableName: 'client_websites' }

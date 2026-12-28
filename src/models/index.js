@@ -14,6 +14,9 @@ const Inquiry = require('./Inquiry')(sequelize);
 const InquiryNote = require('./InquiryNote')(sequelize);
 const WebsiteSetting = require('./WebsiteSetting')(sequelize);
 const ClientWebsite = require('./ClientWebsite')(sequelize);
+const CarBrand = require('./CarBrand')(sequelize);
+const CarModel = require('./CarModel')(sequelize);
+const CarListing = require('./CarListing')(sequelize);
 
 // Associations
 Category.hasMany(Template, { foreignKey: 'category_id', as: 'templates' });
@@ -60,6 +63,15 @@ InquiryNote.belongsTo(User, { foreignKey: 'user_id', as: 'author' });
 Category.hasMany(ClientWebsite, { foreignKey: 'category_id', as: 'clientWebsites' });
 ClientWebsite.belongsTo(Category, { foreignKey: 'category_id', as: 'category' });
 
+CarBrand.hasMany(CarModel, { foreignKey: 'car_brand_id', as: 'models', onDelete: 'CASCADE' });
+CarModel.belongsTo(CarBrand, { foreignKey: 'car_brand_id', as: 'brand' });
+
+CarBrand.hasMany(CarListing, { foreignKey: 'car_brand_id', as: 'listings' });
+CarListing.belongsTo(CarBrand, { foreignKey: 'car_brand_id', as: 'brand' });
+
+CarModel.hasMany(CarListing, { foreignKey: 'car_model_id', as: 'listings' });
+CarListing.belongsTo(CarModel, { foreignKey: 'car_model_id', as: 'model' });
+
 module.exports = {
   sequelize,
   User,
@@ -76,4 +88,7 @@ module.exports = {
   InquiryNote,
   WebsiteSetting,
   ClientWebsite,
+  CarBrand,
+  CarModel,
+  CarListing,
 };

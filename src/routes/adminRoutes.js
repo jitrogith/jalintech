@@ -20,6 +20,7 @@ const portfolioCtrl = require('../controllers/portfolioController');
 const inquiryCtrl = require('../controllers/inquiryController');
 const settingsCtrl = require('../controllers/settingsController');
 const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
+const showroomCtrl = require('../controllers/showroomController');
 
 const router = express.Router();
 
@@ -27,6 +28,7 @@ const uploadTemplate = createUploadMiddleware('templates');
 const uploadPortfolio = createUploadMiddleware('portfolio');
 const uploadSettings = createUploadMiddleware('settings');
 const uploadClientWebsite = createUploadMiddleware('client-websites');
+const uploadShowroom = createUploadMiddleware('showroom');
 
 router.use(authenticate);
 router.use(authorize(['super_admin', 'admin', 'editor']));
@@ -109,5 +111,30 @@ router.get('/client-websites', clientWebsiteCtrl.listAdmin);
 router.post('/client-websites', uploadClientWebsite.single('logo'), clientWebsiteCtrl.create);
 router.put('/client-websites/:id', uploadClientWebsite.single('logo'), clientWebsiteCtrl.update);
 router.delete('/client-websites/:id', authorize(['super_admin', 'admin']), clientWebsiteCtrl.remove);
+
+// Car Showroom Management (Settings, Brands, Models, Listings)
+router.get('/showroom/settings', showroomCtrl.getSettingsAdmin);
+router.put(
+  '/showroom/settings',
+  uploadShowroom.fields([
+    { name: 'logo', maxCount: 1 },
+    { name: 'hero_image', maxCount: 1 },
+  ]),
+  showroomCtrl.updateSettingsAdmin
+);
+
+router.get('/showroom/brands', showroomCtrl.listBrandsAdmin);
+router.post('/showroom/brands', showroomCtrl.createBrand);
+router.put('/showroom/brands/:id', showroomCtrl.updateBrand);
+router.delete('/showroom/brands/:id', authorize(['super_admin', 'admin']), showroomCtrl.deleteBrand);
+
+router.post('/showroom/models', showroomCtrl.createModel);
+router.put('/showroom/models/:id', showroomCtrl.updateModel);
+router.delete('/showroom/models/:id', authorize(['super_admin', 'admin']), showroomCtrl.deleteModel);
+
+router.get('/showroom/listings', showroomCtrl.listListingsAdmin);
+router.post('/showroom/listings', uploadShowroom.single('image'), showroomCtrl.createListing);
+router.put('/showroom/listings/:id', uploadShowroom.single('image'), showroomCtrl.updateListing);
+router.delete('/showroom/listings/:id', authorize(['super_admin', 'admin']), showroomCtrl.deleteListing);
 
 module.exports = router;

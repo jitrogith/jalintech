@@ -24,6 +24,7 @@ const portfolioCtrl = require('../controllers/portfolioController');
 const inquiryCtrl = require('../controllers/inquiryController');
 const settingsCtrl = require('../controllers/settingsController');
 const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
+const showroomCtrl = require('../controllers/showroomController');
 const adminRoutes = require('./adminRoutes');
 
 const router = express.Router();
@@ -88,6 +89,8 @@ router.get('/portfolio/:slug', portfolioCtrl.getBySlugPublic);
 router.get('/settings', settingsCtrl.getSettings);
 router.get('/client-websites', clientWebsiteCtrl.listPublic);
 router.get('/client-websites/:subdomain', clientWebsiteCtrl.getBySubdomainPublic);
+router.get('/showroom', showroomCtrl.getPublicShowroom);
+router.get('/showroom/:subdomain', showroomCtrl.getPublicShowroom);
 
 // Public inquiry submission
 router.post('/inquiries', inquiryLimiter, validate(inquiryCreateSchema), inquiryCtrl.createPublic);
