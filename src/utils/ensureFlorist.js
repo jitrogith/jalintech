@@ -1,4 +1,3 @@
-const { DataTypes } = require('sequelize');
 const {
   sequelize,
   Category,
@@ -90,11 +89,25 @@ const PROD_ID_MAP = {
   },
 };
 
-async function ensureColumn(tableName, colName, definition) {
-  const qi = sequelize.getQueryInterface();
-  const desc = await qi.describeTable(tableName);
-  if (!desc[colName]) {
-    await qi.addColumn(tableName, colName, definition);
+async function ensureColumnRaw(tableName, colName, sqlDef) {
+  try {
+    const rows = await sequelize.query(
+      'SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tableName AND COLUMN_NAME = :colName',
+      {
+        replacements: { tableName, colName },
+        type: sequelize.QueryTypes.SELECT,
+      }
+    );
+    if (!rows || rows.length === 0) {
+      await sequelize.query(`ALTER TABLE \`${tableName}\` ADD COLUMN \`${colName}\` ${sqlDef}`);
+      console.log(`[Florist] Added column ${tableName}.${colName}`);
+    }
+  } catch (err) {
+    // Ignore duplicate column error (1060) and log anything else clearly
+    if (err?.parent?.errno !== 1060 && err?.original?.errno !== 1060) {
+      console.error(`[Florist] ensureColumnRaw(${tableName}.${colName}) error:`, err.message);
+      throw err;
+    }
   }
 }
 
@@ -118,13 +131,13 @@ async function runBootstrap() {
     await model.sync();
   }
 
-  // 1b. Safely add bilingual & social media columns on existing deployments
-  await ensureColumn('florist_settings', 'show_social_media', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true });
-  await ensureColumn('florist_settings', 'social_links_json', { type: DataTypes.TEXT, allowNull: true });
-  await ensureColumn('florist_categories', 'name_id', { type: DataTypes.STRING(120), allowNull: true });
-  await ensureColumn('florist_categories', 'description_id', { type: DataTypes.TEXT, allowNull: true });
-  await ensureColumn('florist_products', 'name_id', { type: DataTypes.STRING(180), allowNull: true });
-  await ensureColumn('florist_products', 'description_id', { type: DataTypes.TEXT, allowNull: true });
+  // 1b. Safely add bilingual & social media columns on existing deployments (MySQL/MariaDB universal SQL)
+  await ensureColumnRaw('florist_settings', 'show_social_media', 'TINYINT(1) NOT NULL DEFAULT 1');
+  await ensureColumnRaw('florist_settings', 'social_links_json', 'TEXT NULL');
+  await ensureColumnRaw('florist_categories', 'name_id', 'VARCHAR(120) NULL');
+  await ensureColumnRaw('florist_categories', 'description_id', 'TEXT NULL');
+  await ensureColumnRaw('florist_products', 'name_id', 'VARCHAR(180) NULL');
+  await ensureColumnRaw('florist_products', 'description_id', 'TEXT NULL');
 
   // 2. Settings (single row)
   if ((await FloristSetting.count()) === 0) {
