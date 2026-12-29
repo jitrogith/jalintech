@@ -648,6 +648,98 @@ async function runBootstrap() {
     }
   }
 
+  // 8b. Register `ecomflorist2`..`ecomflorist5` with distinct UI/UX concepts
+  const extraFloristTemplates = [
+    {
+      slug: 'ecomflorist2',
+      name: 'ecomflorist2',
+      cover_image: '/assets/ecomflorist1/prod-red-roses.jpg',
+      popularity_score: 104,
+      short_description:
+        'Template toko bunga mewah bernuansa Dark Botanical Luxury (obsidian & emas antik) dengan hero split dramatis, mosaik momen asimetris, dan fitur lengkap QRIS + booking jadwal kirim.',
+      full_description:
+        'Verdure Atelier (ecomflorist2) menghadirkan pengalaman belanja florist premium bergaya Dark Botanical Luxury. Memadukan latar hijau-obsidian gelap, garis tipis emas antik, tipografi serif editorial, mosaik kategori momen, serta seluruh fitur e-commerce florist dwibahasa (ID/EN), booking jadwal kirim, pembayaran QRIS, tracking 6 status, dan admin panel Bahasa Indonesia.',
+      tech_stack: ['React', 'Tailwind CSS', 'Dark Botanical Luxury', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
+    },
+    {
+      slug: 'ecomflorist3',
+      name: 'ecomflorist3',
+      cover_image: '/assets/ecomflorist1/prod-pastel-tulips.jpg',
+      popularity_score: 103,
+      short_description:
+        'Template toko bunga modern ceria (Playful Bold Neo-Editorial) dengan ticker marquee, hero bento penuh warna, stiker badge, chip kategori geser, dan checkout QRIS lengkap.',
+      full_description:
+        'Petal Pop (ecomflorist3) dirancang untuk brand florist kekinian & Gen-Z yang energik. Dilengkapi palet krem mentega, coral berry, dan marigold, kartu bersudut bulat tebal dengan offset shadow taktil, chip kategori berwarna-warni, serta seluruh fitur toko bunga dwibahasa (ID/EN), booking tanggal & slot, pembayaran QRIS, dan admin panel lengkap.',
+      tech_stack: ['React', 'Tailwind CSS', 'Playful Neo-Editorial', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
+    },
+    {
+      slug: 'ecomflorist4',
+      name: 'ecomflorist4',
+      cover_image: '/assets/ecomflorist1/prod-white-lilies.jpg',
+      popularity_score: 102,
+      short_description:
+        'Template toko bunga bergaya Japanese Minimalist Zen (wabi-sabi) dengan ruang putih lega, garis tipis arsitektural, tipografi tenang, galeri bernomor, dan sistem booking + QRIS lengkap.',
+      full_description:
+        'Kōbō Hanaya (ecomflorist4) menawarkan estetika studio bunga Jepang yang hening dan refined. Memakai palet kertas beras putih, batu hangat, tinta sumi, dan aksen terakota lembut, lengkap dengan header masthead simetris, galeri koleksi bernomor, section filosofi bersih, dwibahasa ID/EN, booking jadwal kirim, pembayaran QRIS, dan dashboard admin.',
+      tech_stack: ['React', 'Tailwind CSS', 'Japanese Minimalist Zen', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
+    },
+    {
+      slug: 'ecomflorist5',
+      name: 'ecomflorist5',
+      cover_image: '/assets/ecomflorist1/prod-orchid-elegance.jpg',
+      popularity_score: 101,
+      short_description:
+        'Template toko bunga Parisian Express (burgundy & champagne gold) dengan pencarian live di header, hero 3 kartu sorotan, story avatar momen, tab katalog interaktif, dan mini-cart melayang.',
+      full_description:
+        'La Maison Flora (ecomflorist5) menggabungkan keanggunan klasik Paris dengan kecepatan navigasi bergaya marketplace modern. Dilengkapi kolom pencarian produk langsung di header, kartu highlight di sisi hero, avatar bulat momen, tab filter produk interaktif di beranda, mini-cart melayang di bagian bawah, serta seluruh fitur booking, QRIS, tracking, dan admin.',
+      tech_stack: ['React', 'Tailwind CSS', 'Parisian Express UI', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
+    },
+  ];
+
+  const ecomCatExtra =
+    (await Category.findOne({ where: { slug: 'ecommerce' } })) ||
+    (await Category.findOne({ order: [['id', 'ASC']] }));
+
+  if (ecomCatExtra) {
+    const sharedFeats = [
+      'Terhubung ke backend, database, QRIS, booking & admin ecomflorist',
+      'Dwibahasa Indonesia (default) & Inggris (ID | EN)',
+      'Booking jadwal kirim masa depan dengan batas kapasitas slot & libur toko',
+      'Pembayaran QRIS manual, tracking 6 status & foto bukti kirim',
+      'Responsif penuh desktop & mobile dengan tombol WhatsApp pre-filled',
+    ];
+    for (const def of extraFloristTemplates) {
+      const exists = await Template.findOne({ where: { slug: def.slug } });
+      if (exists) continue;
+      const created = await Template.create({
+        category_id: ecomCatExtra.id,
+        name: def.name,
+        slug: def.slug,
+        short_description: def.short_description,
+        full_description: def.full_description,
+        starting_price: 599000,
+        demo_route: `/demo/${def.slug}`,
+        cover_image: def.cover_image,
+        tech_stack: def.tech_stack,
+        pages_included: [
+          'Homepage & Best Sellers (ID/EN)',
+          'Katalog Filter & Detail Produk',
+          'Keranjang & Booking Jadwal Kirim',
+          'Pembayaran QRIS & Upload Bukti',
+          'Tracking Order & Bukti Pengiriman',
+          'Dashboard Admin Owner Lengkap',
+        ],
+        responsive_support: true,
+        popularity_score: def.popularity_score,
+        is_featured: true,
+        is_published: true,
+      });
+      for (let i = 0; i < sharedFeats.length; i++) {
+        await TemplateFeature.create({ template_id: created.id, feature_text: sharedFeats[i], sort_order: i });
+      }
+    }
+  }
+
   console.log('[Florist] Schema, bilingual fields & social media verified automatically.');
 }
 
