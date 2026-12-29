@@ -20,6 +20,15 @@ const DEFAULT_CONFIG = {
   hero_badge_enabled: true,
   hero_badge_text: 'Garansi Resmi 30 Hari • Area Jakarta Selatan & Jabodetabek',
   theme_color: '#0284c7',
+  show_header: true,
+  show_hero: true,
+  show_services: true,
+  show_estimator: true,
+  show_booking: true,
+  show_portfolio: true,
+  show_testimonials: true,
+  show_location: true,
+  show_footer: true,
   local_city: 'Jakarta Selatan & Jabodetabek',
   service_areas:
     'Jakarta Selatan, Jakarta Barat, Jakarta Pusat, Tangerang Selatan, Depok, Bekasi',
@@ -398,6 +407,26 @@ async function updateSettingsAdmin(req, res, next) {
       hero_badge_text:
         body.hero_badge_text !== undefined ? body.hero_badge_text : currentConfig.hero_badge_text,
       theme_color: body.theme_color !== undefined ? body.theme_color : currentConfig.theme_color,
+      show_header:
+        body.show_header !== undefined ? parseBool(body.show_header, true) : currentConfig.show_header,
+      show_hero:
+        body.show_hero !== undefined ? parseBool(body.show_hero, true) : currentConfig.show_hero,
+      show_services:
+        body.show_services !== undefined ? parseBool(body.show_services, true) : currentConfig.show_services,
+      show_estimator:
+        body.show_estimator !== undefined ? parseBool(body.show_estimator, true) : currentConfig.show_estimator,
+      show_booking:
+        body.show_booking !== undefined ? parseBool(body.show_booking, true) : currentConfig.show_booking,
+      show_portfolio:
+        body.show_portfolio !== undefined ? parseBool(body.show_portfolio, true) : currentConfig.show_portfolio,
+      show_testimonials:
+        body.show_testimonials !== undefined
+          ? parseBool(body.show_testimonials, true)
+          : currentConfig.show_testimonials,
+      show_location:
+        body.show_location !== undefined ? parseBool(body.show_location, true) : currentConfig.show_location,
+      show_footer:
+        body.show_footer !== undefined ? parseBool(body.show_footer, true) : currentConfig.show_footer,
       local_city: body.local_city !== undefined ? body.local_city : currentConfig.local_city,
       service_areas: body.service_areas !== undefined ? body.service_areas : currentConfig.service_areas,
       business_hours: body.business_hours !== undefined ? body.business_hours : currentConfig.business_hours,
