@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 
-const COOKIE_NAME = 'nexora_token';
+const COOKIE_NAME = 'jalintech_token';
 
 function isHttpsRequest(req) {
   if (!req) return false;

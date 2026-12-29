@@ -10,7 +10,7 @@ const env = {
   db: {
     host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT || 3306),
-    name: process.env.DB_NAME || 'nexora_digital',
+    name: process.env.DB_NAME || 'jalintech',
     user: process.env.DB_USER || 'root',
     pass: process.env.DB_PASS ?? '',
   },
