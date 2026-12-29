@@ -223,5 +223,9 @@ router.post('/florist/blocked-dates', floristCtrl.adminBlockDate);
 router.delete('/florist/blocked-dates/:id', floristCtrl.adminUnblockDate);
 router.get('/florist/reports', floristCtrl.adminReports);
 router.get('/florist/reports/export', floristCtrl.adminExportCsv);
+router.get('/florist/testimonials', floristCtrl.adminListTestimonials);
+router.post('/florist/testimonials', floristCtrl.adminCreateTestimonial);
+router.put('/florist/testimonials/:id', floristCtrl.adminUpdateTestimonial);
+router.delete('/florist/testimonials/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteTestimonial);
 
 module.exports = router;

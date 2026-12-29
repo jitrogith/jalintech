@@ -195,6 +195,8 @@ async function runBootstrap() {
   await ensureColumnRaw('florist_settings', 'theme_bg', "VARCHAR(20) NULL DEFAULT '#FAF8F4'");
   await ensureColumnRaw('florist_settings', 'theme_hero_accent', "VARCHAR(20) NULL DEFAULT '#B96F78'");
   await ensureColumnRaw('florist_settings', 'trust_items_json', 'TEXT NULL');
+  await ensureColumnRaw('florist_testimonials', 'occasion_en', 'VARCHAR(80) NULL');
+  await ensureColumnRaw('florist_testimonials', 'quote_en', 'TEXT NULL');
   await ensureColumnRaw('florist_categories', 'name_id', 'VARCHAR(120) NULL');
   await ensureColumnRaw('florist_categories', 'description_id', 'TEXT NULL');
   await ensureColumnRaw('florist_products', 'name_id', 'VARCHAR(180) NULL');
@@ -502,13 +504,58 @@ async function runBootstrap() {
     });
   }
 
-  // 7. Testimonials
+  // 7. Testimonials + bilingual EN backfill
   if ((await FloristTestimonial.count()) === 0) {
     await FloristTestimonial.bulkCreate([
-      { customer_name: 'Clarissa Tan', occasion: 'Buket Ulang Tahun / Birthday', quote: 'Kotak mawar merah mudanya tiba segar tepat waktu. Melihat foto bukti pengiriman langsung di halaman pesanan bikin hati tenang!', rating: 5, is_active: true },
-      { customer_name: 'Dimas Pratama', occasion: 'Mawar Hari Jadi / Anniversary', quote: 'Pesan dua minggu sebelumnya dan bayar mudah via QRIS. Istri saya bilang ini mawar paling harum yang pernah ia terima.', rating: 5, is_active: true },
-      { customer_name: 'Nadia Kusuma', occasion: 'Hadiah Bayi / New Baby', quote: 'Bloom & Co. merapikan kartu ucapan dan pita dengan sangat teliti. Komunikasi WhatsApp cepat dan kualitasnya benar-benar premium.', rating: 5, is_active: true },
+      {
+        customer_name: 'Clarissa Tan',
+        occasion: 'Buket Ulang Tahun',
+        occasion_en: 'Birthday Bouquet',
+        quote: 'Kotak mawar merah mudanya tiba segar tepat waktu. Melihat foto bukti pengiriman langsung di halaman pesanan bikin hati tenang!',
+        quote_en: 'The Blush Pink Rose Hatbox arrived fresh and right on schedule. Seeing the delivery proof photo on my order page made the surprise so reassuring!',
+        rating: 5,
+        is_active: true,
+      },
+      {
+        customer_name: 'Dimas Pratama',
+        occasion: 'Mawar Hari Jadi',
+        occasion_en: 'Anniversary Roses',
+        quote: 'Pesan dua minggu sebelumnya dan bayar mudah via QRIS. Istri saya bilang ini mawar paling harum yang pernah ia terima.',
+        quote_en: 'Ordered two weeks in advance and paid easily via QRIS. My wife said they were the most fragrant roses she has ever received.',
+        rating: 5,
+        is_active: true,
+      },
+      {
+        customer_name: 'Nadia Kusuma',
+        occasion: 'Hadiah Kelahiran Bayi',
+        occasion_en: 'New Baby Gift',
+        quote: 'Bloom & Co. merapikan kartu ucapan dan pita dengan sangat teliti. Komunikasi WhatsApp cepat dan kualitasnya benar-benar premium.',
+        quote_en: 'Bloom & Co. handled the gift card and ribbon with so much care. Effortless WhatsApp communication and genuinely premium quality.',
+        rating: 5,
+        is_active: true,
+      },
     ]);
+  } else {
+    const existingTests = await FloristTestimonial.findAll();
+    const enMap = {
+      'Clarissa Tan': {
+        occasion_en: 'Birthday Bouquet',
+        quote_en: 'The Blush Pink Rose Hatbox arrived fresh and right on schedule. Seeing the delivery proof photo on my order page made the surprise so reassuring!',
+      },
+      'Dimas Pratama': {
+        occasion_en: 'Anniversary Roses',
+        quote_en: 'Ordered two weeks in advance and paid easily via QRIS. My wife said they were the most fragrant roses she has ever received.',
+      },
+      'Nadia Kusuma': {
+        occasion_en: 'New Baby Gift',
+        quote_en: 'Bloom & Co. handled the gift card and ribbon with so much care. Effortless WhatsApp communication and genuinely premium quality.',
+      },
+    };
+    for (const row of existingTests) {
+      if (!row.quote_en && enMap[row.customer_name]) {
+        await row.update(enMap[row.customer_name]);
+      }
+    }
   }
 
   // 8. Register `ecomflorist1` inside main jalintech templates catalog

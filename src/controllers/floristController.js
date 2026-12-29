@@ -1104,6 +1104,67 @@ async function adminExportCsv(req, res, next) {
   }
 }
 
+async function adminListTestimonials(_req, res, next) {
+  try {
+    const rows = await FloristTestimonial.findAll({ order: [['id', 'DESC']] });
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminCreateTestimonial(req, res, next) {
+  try {
+    const customer_name = String(req.body.customer_name || '').trim();
+    const quote = String(req.body.quote || '').trim();
+    if (!customer_name || !quote) {
+      return res.status(400).json({ success: false, message: 'Nama pelanggan dan ulasan Bahasa Indonesia wajib diisi.' });
+    }
+    const row = await FloristTestimonial.create({
+      customer_name,
+      occasion: String(req.body.occasion || '').trim(),
+      occasion_en: String(req.body.occasion_en || '').trim(),
+      quote,
+      quote_en: String(req.body.quote_en || '').trim(),
+      rating: Math.max(1, Math.min(5, Number(req.body.rating || 5))),
+      is_active: req.body.is_active !== false && req.body.is_active !== 'false' && req.body.is_active !== '0',
+    });
+    res.status(201).json({ success: true, data: row });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminUpdateTestimonial(req, res, next) {
+  try {
+    const row = await FloristTestimonial.findByPk(req.params.id);
+    if (!row) return res.status(404).json({ success: false, message: 'Testimoni tidak ditemukan.' });
+    const patch = {};
+    if (req.body.customer_name !== undefined) patch.customer_name = String(req.body.customer_name).trim();
+    if (req.body.occasion !== undefined) patch.occasion = String(req.body.occasion).trim();
+    if (req.body.occasion_en !== undefined) patch.occasion_en = String(req.body.occasion_en).trim();
+    if (req.body.quote !== undefined) patch.quote = String(req.body.quote).trim();
+    if (req.body.quote_en !== undefined) patch.quote_en = String(req.body.quote_en).trim();
+    if (req.body.rating !== undefined) patch.rating = Math.max(1, Math.min(5, Number(req.body.rating || 5)));
+    if (req.body.is_active !== undefined) {
+      patch.is_active = req.body.is_active !== false && req.body.is_active !== 'false' && req.body.is_active !== '0';
+    }
+    await row.update(patch);
+    res.json({ success: true, data: row });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminDeleteTestimonial(req, res, next) {
+  try {
+    await FloristTestimonial.destroy({ where: { id: req.params.id } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getPublicBundle,
   listProducts,
@@ -1141,4 +1202,8 @@ module.exports = {
   adminUnblockDate,
   adminReports,
   adminExportCsv,
+  adminListTestimonials,
+  adminCreateTestimonial,
+  adminUpdateTestimonial,
+  adminDeleteTestimonial,
 };
