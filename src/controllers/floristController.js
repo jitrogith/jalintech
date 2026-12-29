@@ -199,6 +199,9 @@ const VALID_SITE_SLUGS = new Set([
   'ecomflorist5',
   'bungapapan1',
   'bungapapan2',
+  'bungapapan3',
+  'bungapapan4',
+  'bungapapan5',
 ]);
 
 function resolveSiteSlug(req) {
