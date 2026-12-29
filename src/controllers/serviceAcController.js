@@ -19,6 +19,7 @@ const DEFAULT_CONFIG = {
   header_jargon: 'Layanan Service AC Profesional & Bergaransi',
   hero_badge_enabled: true,
   hero_badge_text: 'Garansi Resmi 30 Hari • Area Jakarta Selatan & Jabodetabek',
+  theme_color: '#0284c7',
   local_city: 'Jakarta Selatan & Jabodetabek',
   service_areas:
     'Jakarta Selatan, Jakarta Barat, Jakarta Pusat, Tangerang Selatan, Depok, Bekasi',
@@ -396,6 +397,7 @@ async function updateSettingsAdmin(req, res, next) {
           : currentConfig.hero_badge_enabled,
       hero_badge_text:
         body.hero_badge_text !== undefined ? body.hero_badge_text : currentConfig.hero_badge_text,
+      theme_color: body.theme_color !== undefined ? body.theme_color : currentConfig.theme_color,
       local_city: body.local_city !== undefined ? body.local_city : currentConfig.local_city,
       service_areas: body.service_areas !== undefined ? body.service_areas : currentConfig.service_areas,
       business_hours: body.business_hours !== undefined ? body.business_hours : currentConfig.business_hours,
