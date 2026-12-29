@@ -15,11 +15,60 @@ const {
 const { ok, fail } = require('../utils/apiResponse');
 const slugify = require('../utils/slugify');
 
+const DEFAULT_FRAME_ORDER = [
+  'hero',
+  'services',
+  'estimator',
+  'booking',
+  'portfolio',
+  'testimonials',
+  'location',
+];
+
+function parseFrameOrder(val, fallback = DEFAULT_FRAME_ORDER) {
+  let list = [];
+  if (Array.isArray(val)) {
+    list = val;
+  } else if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) list = parsed;
+      } catch {
+        list = trimmed.split(',').map((s) => s.trim());
+      }
+    } else if (trimmed) {
+      list = trimmed.split(',').map((s) => s.trim());
+    }
+  }
+  const clean = [];
+  for (const item of list) {
+    const key = String(item || '').trim();
+    if (DEFAULT_FRAME_ORDER.includes(key) && !clean.includes(key)) {
+      clean.push(key);
+    }
+  }
+  const baseFallback = Array.isArray(fallback) ? fallback : DEFAULT_FRAME_ORDER;
+  for (const key of baseFallback) {
+    if (DEFAULT_FRAME_ORDER.includes(key) && !clean.includes(key)) {
+      clean.push(key);
+    }
+  }
+  for (const key of DEFAULT_FRAME_ORDER) {
+    if (!clean.includes(key)) {
+      clean.push(key);
+    }
+  }
+  return clean;
+}
+
 const DEFAULT_CONFIG = {
   header_jargon: 'Layanan Service AC Profesional & Bergaransi',
   hero_badge_enabled: true,
   hero_badge_text: 'Garansi Resmi 30 Hari • Area Jakarta Selatan & Jabodetabek',
   theme_color: '#0284c7',
+  frame_order: DEFAULT_FRAME_ORDER,
   show_header: true,
   show_hero: true,
   show_services: true,
@@ -168,13 +217,15 @@ async function ensureServiceAcSite(rawSubdomain = 'serviceac') {
 function mergeSitePayload(site) {
   const plain = site.get ? site.get({ plain: true }) : site;
   const preset = SERVICEAC_PRESETS[plain.subdomain] || SERVICEAC_PRESETS.serviceac;
+  const merged = {
+    ...DEFAULT_CONFIG,
+    ...(preset.custom_config || {}),
+    ...(plain.custom_config || {}),
+  };
+  merged.frame_order = parseFrameOrder(merged.frame_order, DEFAULT_FRAME_ORDER);
   return {
     ...plain,
-    custom_config: {
-      ...DEFAULT_CONFIG,
-      ...(preset.custom_config || {}),
-      ...(plain.custom_config || {}),
-    },
+    custom_config: merged,
   };
 }
 
@@ -461,6 +512,10 @@ async function updateSettingsAdmin(req, res, next) {
       hero_badge_text:
         body.hero_badge_text !== undefined ? body.hero_badge_text : currentConfig.hero_badge_text,
       theme_color: body.theme_color !== undefined ? body.theme_color : currentConfig.theme_color,
+      frame_order:
+        body.frame_order !== undefined
+          ? parseFrameOrder(body.frame_order, currentConfig.frame_order)
+          : parseFrameOrder(currentConfig.frame_order, DEFAULT_FRAME_ORDER),
       show_header:
         body.show_header !== undefined ? parseBool(body.show_header, true) : currentConfig.show_header,
       show_hero:
