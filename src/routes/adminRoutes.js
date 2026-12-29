@@ -1,4 +1,9 @@
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const multer = require('multer');
 const express = require('express');
+const env = require('../config/env');
 const authenticate = require('../middleware/auth');
 const authorize = require('../middleware/authorize');
 const validate = require('../middleware/validate');
@@ -45,6 +50,34 @@ const uploadClientWebsite = createUploadMiddleware('client-websites');
 const uploadShowroom = createUploadMiddleware('showroom');
 const uploadServiceAc = createUploadMiddleware('serviceac');
 const uploadFlorist = createUploadMiddleware('florist');
+const floristBulkDir = path.resolve(__dirname, '../../uploads/florist');
+fs.mkdirSync(floristBulkDir, { recursive: true });
+const BULK_ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const BULK_ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const uploadFloristBulk = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, floristBulkDir),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      const safeExt = BULK_ALLOWED_EXT.has(ext) ? ext : '.jpg';
+      cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`);
+    },
+  }),
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!BULK_ALLOWED_MIME.has(file.mimetype) || !BULK_ALLOWED_EXT.has(ext)) {
+      const err = new Error('Hanya file gambar JPG, JPEG, PNG, dan WEBP yang diizinkan.');
+      err.status = 400;
+      return cb(err, false);
+    }
+    cb(null, true);
+  },
+  limits: {
+    fileSize: env.uploadMaxSizeBytes,
+    files: 150,
+    fieldSize: 10 * 1024 * 1024,
+  },
+});
 
 router.use(authenticate);
 router.use(authorize(['super_admin', 'admin', 'editor']));
@@ -205,6 +238,7 @@ router.put(
   floristCtrl.adminUpdateSettings
 );
 router.get('/florist/products', floristCtrl.adminListProducts);
+router.post('/florist/products/bulk-import', uploadFloristBulk.array('images', 150), floristCtrl.adminBulkImportProducts);
 router.post('/florist/products', uploadFlorist.array('images', 6), floristCtrl.adminCreateProduct);
 router.put('/florist/products/:id', uploadFlorist.array('images', 6), floristCtrl.adminUpdateProduct);
 router.delete('/florist/products/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteProduct);

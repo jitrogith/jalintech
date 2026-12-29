@@ -820,6 +820,330 @@ async function adminUpdateProduct(req, res, next) {
   }
 }
 
+function parseFlexibleNumber(val, fallback = NaN) {
+  if (val === null || val === undefined || val === '') return fallback;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
+  const cleaned = String(val)
+    .trim()
+    .replace(/rp\.?\s*/gi, '')
+    .replace(/\s+/g, '');
+  if (!cleaned) return fallback;
+  // Handle Indonesian thousands format like 450.000 or 450.000,50
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
+    const n = Number(cleaned.replace(/\./g, '').replace(',', '.'));
+    return Number.isFinite(n) ? n : fallback;
+  }
+  // Handle comma thousands format like 450,000
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) {
+    const n = Number(cleaned.replace(/,/g, ''));
+    return Number.isFinite(n) ? n : fallback;
+  }
+  const n = Number(cleaned.replace(',', '.'));
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function parseBoolFlag(val, fallback = false) {
+  if (val === undefined || val === null || val === '') return fallback;
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'number') return val === 1;
+  const s = String(val).trim().toLowerCase();
+  if (['1', 'true', 'ya', 'yes', 'y', 'aktif', 'active'].includes(s)) return true;
+  if (['0', 'false', 'tidak', 'no', 'n', 'nonaktif', 'inactive'].includes(s)) return false;
+  return fallback;
+}
+
+function splitImageNames(val) {
+  if (!val) return [];
+  if (Array.isArray(val)) {
+    return val
+      .map((s) => String(s || '').trim().replace(/^.*[\\/]/, ''))
+      .filter(Boolean);
+  }
+  return String(val)
+    .split(/[;,\n]+/)
+    .map((s) => s.trim().replace(/^.*[\\/]/, ''))
+    .filter(Boolean);
+}
+
+async function adminBulkImportProducts(req, res, next) {
+  const uploadedFiles = Array.isArray(req.files) ? req.files : [];
+  const usedFileIndices = new Set();
+
+  const cleanupUnusedFiles = () => {
+    uploadedFiles.forEach((f, idx) => {
+      if (!usedFileIndices.has(idx) && f?.path) {
+        try {
+          if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
+        } catch {
+          // ignore cleanup error
+        }
+      }
+    });
+  };
+
+  try {
+    let rows = [];
+    try {
+      rows = typeof req.body.rows === 'string' ? JSON.parse(req.body.rows) : req.body.rows;
+    } catch {
+      cleanupUnusedFiles();
+      return res.status(400).json({ success: false, message: 'Format data produk (rows) tidak valid.' });
+    }
+    if (!Array.isArray(rows) || rows.length === 0) {
+      cleanupUnusedFiles();
+      return res.status(400).json({ success: false, message: 'Tidak ada baris produk untuk diimpor.' });
+    }
+    if (rows.length > 500) {
+      cleanupUnusedFiles();
+      return res.status(400).json({ success: false, message: 'Maksimal 500 produk per sekali import.' });
+    }
+
+    let imageMap = {};
+    if (req.body.image_map) {
+      try {
+        imageMap = typeof req.body.image_map === 'string' ? JSON.parse(req.body.image_map) : req.body.image_map;
+      } catch {
+        imageMap = {};
+      }
+    }
+    const normalizedImageMap = {};
+    if (imageMap && typeof imageMap === 'object') {
+      Object.entries(imageMap).forEach(([k, idx]) => {
+        const key = String(k || '').trim().replace(/^.*[\\/]/, '').toLowerCase();
+        const fileIdx = Number(idx);
+        if (key && Number.isInteger(fileIdx) && fileIdx >= 0 && fileIdx < uploadedFiles.length) {
+          normalizedImageMap[key] = fileIdx;
+        }
+      });
+    }
+    // Also fallback to direct originalname matching if image_map missed a file
+    uploadedFiles.forEach((f, idx) => {
+      const base = String(f.originalname || '').trim().replace(/^.*[\\/]/, '').toLowerCase();
+      if (base && normalizedImageMap[base] === undefined) {
+        normalizedImageMap[base] = idx;
+      }
+    });
+
+    const mode = req.body.mode === 'update' ? 'update' : 'skip';
+
+    const [allCategories, existingProducts] = await Promise.all([
+      FloristCategory.findAll(),
+      FloristProduct.findAll(),
+    ]);
+
+    const categoryMap = new Map();
+    const occasionMap = new Map();
+    for (const c of allCategories) {
+      const targetMap = c.type === 'occasion' ? occasionMap : categoryMap;
+      [c.slug, c.name_id, c.name].forEach((label) => {
+        if (label) targetMap.set(String(label).trim().toLowerCase(), c.id);
+      });
+      if (c.slug) targetMap.set(slugify(c.slug), c.id);
+      if (c.name_id) targetMap.set(slugify(c.name_id), c.id);
+      if (c.name) targetMap.set(slugify(c.name), c.id);
+    }
+
+    const bySlug = new Map();
+    const byNameId = new Map();
+    const byNameEn = new Map();
+    for (const p of existingProducts) {
+      if (p.slug) bySlug.set(String(p.slug).toLowerCase(), p);
+      if (p.name_id) byNameId.set(String(p.name_id).trim().toLowerCase(), p);
+      if (p.name) byNameEn.set(String(p.name).trim().toLowerCase(), p);
+    }
+
+    const summary = {
+      total: rows.length,
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      failed: 0,
+      errors: [],
+      warnings: [],
+    };
+
+    const t = await sequelize.transaction();
+    try {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i] || {};
+        const rowNum = Number(r.row_number) || i + 2;
+        const nameId = String(r.nama_id || r.name_id || '').trim();
+        const nameEn = String(r.nama_en || r.name || nameId).trim();
+        const finalNameId = nameId || nameEn;
+
+        if (!finalNameId) {
+          summary.failed++;
+          summary.errors.push({ row: rowNum, message: 'Nama produk (nama_id) wajib diisi.' });
+          continue;
+        }
+
+        const catRaw = String(r.kategori || r.category || '').trim().toLowerCase();
+        const categoryId = catRaw ? (categoryMap.get(catRaw) || categoryMap.get(slugify(catRaw))) : null;
+        if (!categoryId) {
+          summary.failed++;
+          summary.errors.push({
+            row: rowNum,
+            name: finalNameId,
+            message: catRaw ? `Kategori "${r.kategori || r.category}" tidak ditemukan.` : 'Kolom kategori wajib diisi.',
+          });
+          continue;
+        }
+
+        const occRaw = String(r.momen || r.occasion || '').trim().toLowerCase();
+        let occasionId = null;
+        if (occRaw) {
+          occasionId = occasionMap.get(occRaw) || occasionMap.get(slugify(occRaw)) || null;
+          if (!occasionId) {
+            summary.warnings.push({
+              row: rowNum,
+              name: finalNameId,
+              message: `Momen "${r.momen || r.occasion}" tidak ditemukan, dikosongkan.`,
+            });
+          }
+        }
+
+        const price = parseFlexibleNumber(r.harga ?? r.price, NaN);
+        if (!Number.isFinite(price) || price < 0) {
+          summary.failed++;
+          summary.errors.push({ row: rowNum, name: finalNameId, message: 'Harga harus berupa angka >= 0.' });
+          continue;
+        }
+
+        const stockNum = parseFlexibleNumber(r.stok ?? r.stock, 0);
+        if (!Number.isFinite(stockNum) || stockNum < 0) {
+          summary.failed++;
+          summary.errors.push({ row: rowNum, name: finalNameId, message: 'Stok harus berupa angka >= 0.' });
+          continue;
+        }
+        const stock = Math.round(stockNum);
+
+        const descId = String(r.deskripsi_id ?? r.description_id ?? r.deskripsi_en ?? r.description ?? '').trim();
+        const descEn = String(r.deskripsi_en ?? r.description ?? descId).trim();
+        const isFeatured = parseBoolFlag(r.unggulan ?? r.is_featured, false);
+        const isBestseller = parseBoolFlag(r.terlaris ?? r.is_bestseller, false);
+        const isActive = parseBoolFlag(r.aktif ?? r.is_active, true);
+        const isAvailable = parseBoolFlag(r.tersedia ?? r.is_available, true);
+
+        const requestedPhotos = splitImageNames(r.foto ?? r.images);
+        const matchedUrls = [];
+        const missingPhotos = [];
+        for (const imgName of requestedPhotos) {
+          const key = imgName.toLowerCase();
+          const fileIdx = normalizedImageMap[key];
+          if (fileIdx !== undefined && uploadedFiles[fileIdx]) {
+            matchedUrls.push(`/uploads/florist/${uploadedFiles[fileIdx].filename}`);
+            usedFileIndices.add(fileIdx);
+          } else {
+            missingPhotos.push(imgName);
+          }
+        }
+
+        const slugCandidateEn = slugify(nameEn);
+        const slugCandidateId = slugify(finalNameId);
+        const existing =
+          bySlug.get(slugCandidateEn) ||
+          bySlug.get(slugCandidateId) ||
+          byNameId.get(finalNameId.toLowerCase()) ||
+          byNameEn.get(nameEn.toLowerCase()) ||
+          null;
+
+        if (existing) {
+          if (mode === 'skip') {
+            summary.skipped++;
+            continue;
+          }
+          const patch = {
+            category_id: categoryId,
+            occasion_id: occasionId !== null ? occasionId : existing.occasion_id,
+            name: nameEn,
+            name_id: finalNameId,
+            description: descEn || existing.description,
+            description_id: descId || existing.description_id,
+            price,
+            stock,
+            is_featured: isFeatured,
+            is_bestseller: isBestseller,
+            is_active: isActive,
+            is_available: isAvailable,
+          };
+          if (matchedUrls.length > 0) {
+            patch.images_json = matchedUrls;
+          }
+          await existing.update(patch, { transaction: t });
+          byNameId.set(finalNameId.toLowerCase(), existing);
+          byNameEn.set(nameEn.toLowerCase(), existing);
+          if (missingPhotos.length > 0) {
+            summary.warnings.push({
+              row: rowNum,
+              name: finalNameId,
+              message: `Foto tidak ditemukan: ${missingPhotos.join(', ')}.${matchedUrls.length === 0 ? ' Foto lama dipertahankan.' : ''}`,
+            });
+          }
+          summary.updated++;
+          continue;
+        }
+
+        let uniqueSlug = slugCandidateEn;
+        let suffix = 2;
+        while (bySlug.has(uniqueSlug.toLowerCase())) {
+          uniqueSlug = `${slugCandidateEn}-${suffix++}`;
+        }
+
+        const imagesJson = matchedUrls.length > 0 ? matchedUrls : ['/assets/ecomflorist1/prod-blush-roses.jpg'];
+        const created = await FloristProduct.create(
+          {
+            category_id: categoryId,
+            occasion_id: occasionId,
+            name: nameEn,
+            name_id: finalNameId,
+            slug: uniqueSlug,
+            description: descEn,
+            description_id: descId,
+            price,
+            stock,
+            images_json: imagesJson,
+            is_available: isAvailable,
+            is_featured: isFeatured,
+            is_bestseller: isBestseller,
+            is_active: isActive,
+          },
+          { transaction: t }
+        );
+
+        bySlug.set(uniqueSlug.toLowerCase(), created);
+        byNameId.set(finalNameId.toLowerCase(), created);
+        byNameEn.set(nameEn.toLowerCase(), created);
+
+        if (missingPhotos.length > 0) {
+          summary.warnings.push({
+            row: rowNum,
+            name: finalNameId,
+            message: `Foto tidak ditemukan: ${missingPhotos.join(', ')}.${matchedUrls.length === 0 ? ' Menggunakan foto default sementara.' : ''}`,
+          });
+        } else if (requestedPhotos.length === 0) {
+          summary.warnings.push({
+            row: rowNum,
+            name: finalNameId,
+            message: 'Kolom foto kosong. Menggunakan foto default sementara.',
+          });
+        }
+
+        summary.created++;
+      }
+
+      await t.commit();
+      cleanupUnusedFiles();
+      res.json({ success: true, data: summary });
+    } catch (err) {
+      await t.rollback();
+      throw err;
+    }
+  } catch (err) {
+    cleanupUnusedFiles();
+    next(err);
+  }
+}
+
 async function adminDeleteProduct(req, res, next) {
   try {
     await FloristProduct.destroy({ where: { id: req.params.id } });
@@ -1274,6 +1598,7 @@ module.exports = {
   adminListProducts,
   adminCreateProduct,
   adminUpdateProduct,
+  adminBulkImportProducts,
   adminDeleteProduct,
   adminListCategories,
   adminCreateCategory,
