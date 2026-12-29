@@ -602,6 +602,85 @@ async function runBootstrap() {
     }
   }
 
+  // 4b. Ensure total 14 ecomflorist products (adds 4 additional bouquets/gifts even on existing DBs for 3-page pagination)
+  {
+    const ecomCatRowsExtra = await FloristCategory.findAll({ where: { site_slug: 'ecomflorist' } });
+    const ecomCidExtra = Object.fromEntries(ecomCatRowsExtra.map((r) => [r.slug, r.id]));
+    const ecomExtraFour = [
+      {
+        name: 'Sweet Peony Garden Bouquet',
+        name_id: 'Buket Taman Peony Manis',
+        slug: 'sweet-peony-garden-bouquet',
+        category_id: ecomCidExtra['bouquets'],
+        occasion_id: ecomCidExtra['love-romance'],
+        description: 'Lush pastel peonies paired with blush garden roses and delicate ruscus wrapped in warm ivory linen paper.',
+        description_id: 'Perpaduan bunga peony pastel lembut, mawar taman merah muda, dan daun ruscus segar berbalut kertas linen gading yang romantis.',
+        price: 565000,
+        stock: 11,
+        images_json: ['/assets/ecomflorist1/prod-blush-roses.jpg', '/assets/ecomflorist1/prod-pastel-tulips.jpg'],
+        is_featured: true,
+        is_bestseller: false,
+        rating: 4.9,
+        review_count: 44,
+      },
+      {
+        name: 'Velvet Crimson Rose Hatbox',
+        name_id: 'Kotak Beludru Mawar Crimson',
+        slug: 'velvet-crimson-rose-hatbox',
+        category_id: ecomCidExtra['gift-boxes'],
+        occasion_id: ecomCidExtra['anniversary'],
+        description: 'Rich crimson Ecuadorian roses arranged in a deep velvet keepsake hatbox with subtle gold-foil ribbon.',
+        description_id: 'Mawar merah crimson premium dirangkai padat dalam kotak beludru elegan dengan pita aksen emas untuk momen spesial.',
+        price: 645000,
+        stock: 8,
+        images_json: ['/assets/ecomflorist1/prod-red-roses.jpg', '/assets/ecomflorist1/prod-gift-box.jpg'],
+        is_featured: true,
+        is_bestseller: false,
+        rating: 5.0,
+        review_count: 36,
+      },
+      {
+        name: 'Golden Meadow Hand-Tied',
+        name_id: 'Buket Padang Emas Elegan',
+        slug: 'golden-meadow-hand-tied',
+        category_id: ecomCidExtra['bouquets'],
+        occasion_id: ecomCidExtra['congratulations'],
+        description: 'Cheerful champagne and sunlit ivory blooms tied with natural sage eucalyptus for warm celebrations.',
+        description_id: 'Rangkaian hangat bernuansa champagne dan putih gading dengan aksen eukaliptus segar untuk ucapan selamat & perayaan.',
+        price: 440000,
+        stock: 15,
+        images_json: ['/assets/ecomflorist1/occ-congrats.jpg', '/assets/ecomflorist1/prod-white-lilies.jpg'],
+        is_featured: false,
+        is_bestseller: false,
+        rating: 4.8,
+        review_count: 27,
+      },
+      {
+        name: 'Nordic White Orchid Pot',
+        name_id: 'Pot Anggrek Putih Nordik',
+        slug: 'nordic-white-orchid-pot',
+        category_id: ecomCidExtra['plants'],
+        occasion_id: ecomCidExtra['new-baby'],
+        description: 'Two-stem pure white Phalaenopsis orchid styled in a sleek matte Nordic ceramic pot with natural moss.',
+        description_id: 'Anggrek bulan putih dua tangkai dalam pot keramik gaya Nordik minimalis berlapis lumut alami, awet berminggu-minggu.',
+        price: 475000,
+        stock: 10,
+        images_json: ['/assets/ecomflorist1/prod-orchid-elegance.jpg', '/assets/ecomflorist1/prod-green-plant.jpg'],
+        is_featured: true,
+        is_bestseller: false,
+        rating: 4.9,
+        review_count: 33,
+      },
+    ];
+    for (const p of ecomExtraFour) {
+      if (!p.category_id) continue;
+      await FloristProduct.findOrCreate({
+        where: { slug: p.slug },
+        defaults: { ...p, site_slug: 'ecomflorist', is_available: true, is_active: true },
+      });
+    }
+  }
+
   // 5. Delivery time slots
   if ((await FloristDeliverySlot.count()) === 0) {
     await FloristDeliverySlot.bulkCreate([
