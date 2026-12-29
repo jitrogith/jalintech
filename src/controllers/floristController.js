@@ -712,7 +712,7 @@ async function adminUpdateSettings(req, res, next) {
       'about_body', 'about_body_id',
       'qris_account_name', 'payment_instructions', 'delivery_fee', 'free_delivery_min',
       'min_lead_days', 'max_advance_days', 'instagram_url', 'tiktok_url', 'facebook_url',
-      'ga_measurement_id', 'gsc_verification', 'seo_description', 'social_links_json',
+      'ga_measurement_id', 'gsc_verification', 'seo_description', 'social_links_json', 'trust_items_json',
     ];
     const patch = {};
     for (const f of fields) {

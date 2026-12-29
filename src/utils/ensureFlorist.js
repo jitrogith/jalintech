@@ -19,6 +19,45 @@ const {
 
 let initPromise = null;
 
+const DEFAULT_TRUST_ITEMS = [
+  {
+    key: 'delivery',
+    enabled: true,
+    icon: 'Truck',
+    title_id: 'Pengiriman Terjadwal',
+    sub_id: 'Pilih tanggal & slot waktu',
+    title_en: 'Scheduled Delivery',
+    sub_en: 'Choose your date & slot',
+  },
+  {
+    key: 'fresh',
+    enabled: true,
+    icon: 'Flower2',
+    title_id: 'Jaminan Bunga Segar',
+    sub_id: '100% dipilih setiap pagi',
+    title_en: 'Fresh Guarantee',
+    sub_en: '100% handpicked daily',
+  },
+  {
+    key: 'qris',
+    enabled: true,
+    icon: 'QrCode',
+    title_id: 'Bayar Mudah QRIS',
+    sub_id: 'Verifikasi manual oleh pemilik',
+    title_en: 'Easy QRIS Payment',
+    sub_en: 'Owner-verified receipts',
+  },
+  {
+    key: 'proof',
+    enabled: true,
+    icon: 'Camera',
+    title_id: 'Foto Bukti Kirim',
+    sub_id: 'Pantau pesanan saat tiba',
+    title_en: 'Delivery Proof Photo',
+    sub_en: 'See your gift arrive',
+  },
+];
+
 const DEFAULT_SOCIAL_LINKS = {
   youtube: { enabled: true, url: 'https://youtube.com/@bloomandco.id' },
   instagram: { enabled: true, url: 'https://instagram.com/bloomandco.id' },
@@ -155,6 +194,7 @@ async function runBootstrap() {
   await ensureColumnRaw('florist_settings', 'theme_accent_deep', "VARCHAR(20) NULL DEFAULT '#D28F96'");
   await ensureColumnRaw('florist_settings', 'theme_bg', "VARCHAR(20) NULL DEFAULT '#FAF8F4'");
   await ensureColumnRaw('florist_settings', 'theme_hero_accent', "VARCHAR(20) NULL DEFAULT '#B96F78'");
+  await ensureColumnRaw('florist_settings', 'trust_items_json', 'TEXT NULL');
   await ensureColumnRaw('florist_categories', 'name_id', 'VARCHAR(120) NULL');
   await ensureColumnRaw('florist_categories', 'description_id', 'TEXT NULL');
   await ensureColumnRaw('florist_products', 'name_id', 'VARCHAR(180) NULL');
@@ -248,6 +288,7 @@ async function runBootstrap() {
       if (!s.theme_accent_deep) patch.theme_accent_deep = '#D28F96';
       if (!s.theme_bg) patch.theme_bg = '#FAF8F4';
       if (!s.theme_hero_accent) patch.theme_hero_accent = '#B96F78';
+      if (!s.trust_items_json) patch.trust_items_json = JSON.stringify(DEFAULT_TRUST_ITEMS);
       if (Object.keys(patch).length > 0) {
         await s.update(patch);
       }
