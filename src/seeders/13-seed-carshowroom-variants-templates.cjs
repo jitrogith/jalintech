@@ -3,17 +3,17 @@
 const VARIANTS = [
   {
     slug: 'carshowroom1',
-    name: 'carshowroom1 (Mode Casual)',
+    name: 'carshowroom1',
     company_name: 'Garasi Santai Mobil',
     demo_route: '/demo/carshowroom1',
     cover_image: '/assets/carshowroom/mazda-cx5.jpg',
     short_description:
-      'Template showroom mobil bekas bergaya santai & bersahabat (Mode Casual) dengan nuansa hangat, filter per merek, detail spek unit, kalkulator cicilan santai, peta lokasi, dan tombol Chat Kami via WhatsApp.',
+      'Template showroom mobil bekas bergaya santai & bersahabat dengan nuansa hangat, filter per merek, detail spek unit, kalkulator cicilan santai, peta lokasi, dan tombol Chat Kami via WhatsApp.',
     full_description:
-      'Dirancang untuk showroom mobil bekas dengan pendekatan ramah dan kasual (Mode Casual). Menampilkan warna krem hangat dan aksen terakota, filter merek langsung (Toyota, Suzuki, Mitsubishi, dll.), rincian spek mudah dibaca, kalkulator cicilan santai, peta lokasi, serta panel admin mandiri.',
+      'Dirancang untuk showroom mobil bekas dengan pendekatan ramah dan kasual. Menampilkan warna krem hangat dan aksen terakota, filter merek langsung (Toyota, Suzuki, Mitsubishi, dll.), rincian spek mudah dibaca, kalkulator cicilan santai, peta lokasi, serta panel admin mandiri.',
     tagline: 'Beli Mobil Bekas Berkualitas Nggak Pakai Ribet',
     custom_config: {
-      header_jargon: 'Mode Casual • Garasi Mobil Pilihan',
+      header_jargon: 'Garasi Mobil Pilihan',
       hero_badge: 'Cek Sepuasnya • Transparan Tanpa Ribet',
       hero_title: 'Cari Mobil Bekas Idaman dengan Santai & Transparan',
       business_hours: 'Buka Setiap Hari: 09.00 – 18.00 WIB',
@@ -28,7 +28,7 @@ const VARIANTS = [
     },
     pages_included: [
       'Story Hero & Trust Chips',
-      'Katalog Mobil Mode Casual per Merek',
+      'Katalog Mobil per Merek',
       'Modal Detail & Spek Unit',
       'Simulasi Cicilan Santai',
       'Peta Garasi & Form Hubungi Kami',
@@ -36,17 +36,17 @@ const VARIANTS = [
   },
   {
     slug: 'carshowroom2',
-    name: 'carshowroom2 (Mode Modern)',
+    name: 'carshowroom2',
     company_name: 'NexDrive Auto Studio',
     demo_route: '/demo/carshowroom2',
     cover_image: '/assets/carshowroom/bmw-320i.jpg',
     short_description:
-      'Template showroom mobil bekas bergaya editorial arsitektural (Mode Modern) bernuansa galeri cerah kontras tinggi, filter merek presisi, tabel telemetri spek, studio kredit, dan peta lokasi.',
+      'Template showroom mobil bekas bergaya editorial arsitektural bernuansa galeri cerah kontras tinggi, filter merek presisi, tabel telemetri spek, studio kredit, dan peta lokasi.',
     full_description:
-      'Template showroom berdesain arsitektural modern (Mode Modern) dengan latar galeri putih bersih, tipografi presisi, kartu katalog berstruktur tinggi, blok kalkulator kredit kontras gelap, peta showroom, serta halaman admin mandiri.',
+      'Template showroom berdesain arsitektural modern dengan latar galeri putih bersih, tipografi presisi, kartu katalog berstruktur tinggi, blok kalkulator kredit kontras gelap, peta showroom, serta halaman admin mandiri.',
     tagline: 'Curated Used Car Gallery & Inspection Studio',
     custom_config: {
-      header_jargon: 'Mode Modern • Curated Auto Studio',
+      header_jargon: 'Curated Auto Studio',
       hero_badge: 'Verified History • Studio Inspection Grade',
       hero_title: 'Kurasi Mobil Bekas dengan Standar Studio Modern',
       business_hours: 'Buka Setiap Hari: 09.00 – 18.00 WIB',
@@ -69,17 +69,17 @@ const VARIANTS = [
   },
   {
     slug: 'carshowroom3',
-    name: 'carshowroom3 (Mode Umum)',
+    name: 'carshowroom3',
     company_name: 'Bursa Mobil Nusantara',
     demo_route: '/demo/carshowroom3',
     cover_image: '/assets/carshowroom/innova-zenix.jpg',
     short_description:
-      'Template portal bursa mobil bekas bernuansa profesional umum (Mode Umum) dengan kotak pencarian langsung di hero, sidebar filter merek/bodi, perbandingan cicilan bertabel, dan peta showroom.',
+      'Template portal bursa mobil bekas bernuansa profesional umum dengan kotak pencarian langsung di hero, sidebar filter merek/bodi, perbandingan cicilan bertabel, dan peta showroom.',
     full_description:
       'Template portal showroom mobil bekas bergaya marketplace umum yang akrab bagi seluruh kalangan pembeli. Dilengkapi form pencari unit cepat di banner hero, sidebar filter merek & tipe bodi, tabel perbandingan angsuran tenor 12–60 bulan, peta lokasi showroom, serta admin mandiri.',
     tagline: 'Pusat Jual Beli Mobil Bekas Terpercaya & Lengkap',
     custom_config: {
-      header_jargon: 'Mode Umum • Bursa Mobil Terpercaya',
+      header_jargon: 'Bursa Mobil Terpercaya',
       hero_badge: 'Stok Lengkap • Cash & Kredit Mudah',
       hero_title: 'Bursa Mobil Bekas Terpercaya untuk Keluarga & Bisnis',
       business_hours: 'Buka Setiap Hari: 09.00 – 18.00 WIB',

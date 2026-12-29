@@ -21,7 +21,7 @@ module.exports = {
     await queryInterface.bulkInsert('templates', [
       {
         category_id: cat.id,
-        name: 'AutoPrime Car Showroom',
+        name: 'carshowroom4',
         slug,
         short_description:
           'Website showroom mobil bekas multi-merek (Toyota, Suzuki, Mitsubishi, Honda, BMW, dll.) lengkap dengan filter merek/tipe, detail spesifikasi unit, simulasi kredit, peta lokasi, dan tombol WhatsApp langsung.',

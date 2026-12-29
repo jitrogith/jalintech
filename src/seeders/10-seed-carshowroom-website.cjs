@@ -21,7 +21,7 @@ module.exports = {
     await queryInterface.bulkInsert('client_websites', [
       {
         category_id: categoryId,
-        company_name: 'AutoPrime Car Showroom',
+        company_name: 'carshowroom4',
         subdomain: 'carshowroom',
         logo_url: null,
         address: 'Jl. Sultan Iskandar Muda No. 88, Arteri Pondok Indah, Jakarta Selatan 12240',

@@ -21,7 +21,7 @@ const DEFAULT_SHOWROOM_CONFIG = {
 
 const SHOWROOM_PRESETS = {
   carshowroom: {
-    company_name: 'AutoPrime Car Showroom',
+    company_name: 'carshowroom4',
     tagline: 'Showroom Mobil Bekas Berkualitas — Pilihan Multi-Merek Bergaransi',
     description:
       'Pilihan lengkap mobil bekas berkualitas dari berbagai merek favorit seperti Toyota, Suzuki, Mitsubishi, Honda, Mazda, BMW, Mercedes-Benz, hingga Volkswagen. Lulus inspeksi 160 titik, bebas tabrak & banjir, surat resmi terjamin.',
@@ -34,7 +34,7 @@ const SHOWROOM_PRESETS = {
       'Showroom bernuansa santai dan transparan untuk mencari mobil keluarga maupun harian pilihan. Boleh cek unit sepuasnya, ngobrol santai soal harga, dan dibantu kredit sampai beres.',
     custom_config: {
       ...DEFAULT_SHOWROOM_CONFIG,
-      header_jargon: 'Mode Casual • Garasi Mobil Pilihan',
+      header_jargon: 'Garasi Mobil Pilihan',
       hero_badge: 'Cek Sepuasnya • Transparan Tanpa Ribet',
       hero_title: 'Cari Mobil Bekas Idaman dengan Santai & Transparan',
       hero_image_url: '/assets/carshowroom/mazda-cx5.jpg',
@@ -49,7 +49,7 @@ const SHOWROOM_PRESETS = {
       'Kurasi mobil bekas dengan pendekatan studio modern: histori servis terverifikasi, laporan kondisi objektif, estimasi pembiayaan presisi, dan konsultasi cepat melalui WhatsApp.',
     custom_config: {
       ...DEFAULT_SHOWROOM_CONFIG,
-      header_jargon: 'Mode Modern • Curated Auto Studio',
+      header_jargon: 'Curated Auto Studio',
       hero_badge: 'Verified History • Studio Inspection Grade',
       hero_title: 'Kurasi Mobil Bekas dengan Standar Studio Modern',
       hero_image_url: '/assets/carshowroom/bmw-320i.jpg',
@@ -64,7 +64,7 @@ const SHOWROOM_PRESETS = {
       'Bursa mobil bekas umum untuk kebutuhan keluarga dan operasional usaha. Tersedia beragam merek populer dengan perbandingan simulasi cicilan lengkap dan lokasi mudah diakses.',
     custom_config: {
       ...DEFAULT_SHOWROOM_CONFIG,
-      header_jargon: 'Mode Umum • Bursa Mobil Terpercaya',
+      header_jargon: 'Bursa Mobil Terpercaya',
       hero_badge: 'Stok Lengkap • Cash & Kredit Mudah',
       hero_title: 'Bursa Mobil Bekas Terpercaya untuk Keluarga & Bisnis',
       hero_image_url: '/assets/carshowroom/innova-zenix.jpg',
@@ -76,7 +76,7 @@ const SHOWROOM_PRESETS = {
 
 const DEFAULT_SITE_DATA = {
   subdomain: 'carshowroom',
-  company_name: 'AutoPrime Car Showroom',
+  company_name: 'carshowroom4',
   address: 'Jl. Sultan Iskandar Muda No. 88, Arteri Pondok Indah, Jakarta Selatan 12240',
   email: 'sales@carshowroom.jalintech.com',
   phone: '081234567890',
