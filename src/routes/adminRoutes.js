@@ -250,6 +250,7 @@ router.post('/florist/orders/:id/verify-payment', floristCtrl.adminVerifyPayment
 router.post('/florist/orders/:id/reject-payment', floristCtrl.adminRejectPayment);
 router.put('/florist/orders/:id/status', floristCtrl.adminUpdateOrderStatus);
 router.post('/florist/deliveries/:id/complete', uploadFlorist.single('delivery_photo'), floristCtrl.adminCompleteDelivery);
+router.post('/florist/deliveries/:id/pre-photo', uploadFlorist.single('pre_delivery_photo'), floristCtrl.adminUploadPreDeliveryPhoto);
 router.get('/florist/customers', floristCtrl.adminListCustomers);
 router.get('/florist/calendar', floristCtrl.adminCalendar);
 router.post('/florist/slots', floristCtrl.adminSaveSlot);

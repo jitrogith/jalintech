@@ -240,6 +240,83 @@ async function runBootstrap() {
   await ensureColumnRaw('florist_products', 'name_id', 'VARCHAR(180) NULL');
   await ensureColumnRaw('florist_products', 'description_id', 'TEXT NULL');
 
+  // 1c. Bungapapan1 & multi-catalog isolation columns (100% backwards-compatible)
+  await ensureColumnRaw('florist_settings', 'bank_accounts_json', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'delivery_zones_json', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'transparency_note_id', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'transparency_note_en', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'pickup_fee_note_id', 'VARCHAR(240) NULL');
+  await ensureColumnRaw('florist_settings', 'pickup_fee_note_en', 'VARCHAR(240) NULL');
+
+  await ensureColumnRaw('florist_categories', 'site_slug', "VARCHAR(40) NOT NULL DEFAULT 'ecomflorist'");
+  await ensureColumnRaw('florist_products', 'site_slug', "VARCHAR(40) NOT NULL DEFAULT 'ecomflorist'");
+  await ensureColumnRaw('florist_products', 'size_spec', 'VARCHAR(80) NULL');
+  await ensureColumnRaw('florist_products', 'material_type', 'VARCHAR(100) NULL');
+  await ensureColumnRaw('florist_products', 'lead_time_hours', 'INT NULL');
+  await ensureColumnRaw('florist_products', 'price_includes_note', 'VARCHAR(240) NULL');
+  await ensureColumnRaw('florist_delivery_slots', 'site_slug', "VARCHAR(40) NOT NULL DEFAULT 'ecomflorist'");
+  await ensureColumnRaw('florist_blocked_dates', 'site_slug', "VARCHAR(40) NOT NULL DEFAULT 'ecomflorist'");
+
+  await ensureColumnRaw('florist_orders', 'site_slug', "VARCHAR(40) NOT NULL DEFAULT 'ecomflorist'");
+  await ensureColumnRaw('florist_orders', 'is_guest', 'TINYINT(1) NOT NULL DEFAULT 0');
+  await ensureColumnRaw('florist_orders', 'guest_name', 'VARCHAR(120) NULL');
+  await ensureColumnRaw('florist_orders', 'guest_phone', 'VARCHAR(30) NULL');
+  await ensureColumnRaw('florist_orders', 'payment_method', "VARCHAR(40) NULL DEFAULT 'QRIS'");
+  await ensureColumnRaw('florist_orders', 'delivery_zone_label', 'VARCHAR(140) NULL');
+  await ensureColumnRaw('florist_orders', 'venue_name', 'VARCHAR(180) NULL');
+  await ensureColumnRaw('florist_orders', 'board_title', 'VARCHAR(120) NULL');
+  await ensureColumnRaw('florist_orders', 'board_recipient', 'VARCHAR(180) NULL');
+  await ensureColumnRaw('florist_orders', 'board_sender', 'VARCHAR(180) NULL');
+  await ensureColumnRaw('florist_orders', 'board_notes', 'TEXT NULL');
+  await ensureColumnRaw('florist_orders', 'board_logo_path', 'VARCHAR(255) NULL');
+  await ensureColumnRaw('florist_orders', 'pre_delivery_photo_path', 'VARCHAR(255) NULL');
+
+  await ensureColumnRaw('florist_order_items', 'size_spec', 'VARCHAR(80) NULL');
+  await ensureColumnRaw('florist_order_items', 'board_title', 'VARCHAR(120) NULL');
+  await ensureColumnRaw('florist_order_items', 'board_recipient', 'VARCHAR(180) NULL');
+  await ensureColumnRaw('florist_order_items', 'board_sender', 'VARCHAR(180) NULL');
+
+  // Allow guest checkout (nullable customer_id) on florist_orders
+  try {
+    await sequelize.query('ALTER TABLE `florist_orders` MODIFY COLUMN `customer_id` INT NULL');
+  } catch (err) {
+    console.warn('[Florist] customer_id nullable warning:', err.message);
+  }
+
+  // Convert single-column unique indexes to composite (site_slug, col) so bungapapan1 is isolated
+  const compositeTargets = [
+    { table: 'florist_categories', col: 'slug', idxName: 'uniq_florist_cat_site_slug' },
+    { table: 'florist_products', col: 'slug', idxName: 'uniq_florist_prod_site_slug' },
+    { table: 'florist_blocked_dates', col: 'blocked_date', idxName: 'uniq_florist_block_site_date' },
+  ];
+  for (const tgt of compositeTargets) {
+    try {
+      const idxRows = await sequelize.query(
+        'SELECT DISTINCT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS cols FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND NON_UNIQUE = 0 AND INDEX_NAME != \'PRIMARY\' GROUP BY INDEX_NAME',
+        { replacements: { table: tgt.table }, type: sequelize.QueryTypes.SELECT }
+      );
+      for (const idx of idxRows) {
+        if (String(idx.cols).toLowerCase() === tgt.col.toLowerCase()) {
+          await sequelize.query(`ALTER TABLE \`${tgt.table}\` DROP INDEX \`${idx.INDEX_NAME}\``);
+        }
+      }
+      const hasComposite = idxRows.some((idx) => String(idx.cols).toLowerCase() === `site_slug,${tgt.col.toLowerCase()}`);
+      if (!hasComposite) {
+        await sequelize.query(
+          `ALTER TABLE \`${tgt.table}\` ADD UNIQUE INDEX \`${tgt.idxName}\` (\`site_slug\`, \`${tgt.col}\`)`
+        );
+      }
+    } catch (err) {
+      console.warn(`[Florist] Index adjustment warning on ${tgt.table}:`, err.message);
+    }
+  }
+
+  await sequelize.query("UPDATE `florist_categories` SET `site_slug` = 'ecomflorist' WHERE `site_slug` IS NULL OR `site_slug` = ''");
+  await sequelize.query("UPDATE `florist_products` SET `site_slug` = 'ecomflorist' WHERE `site_slug` IS NULL OR `site_slug` = ''");
+  await sequelize.query("UPDATE `florist_delivery_slots` SET `site_slug` = 'ecomflorist' WHERE `site_slug` IS NULL OR `site_slug` = ''");
+  await sequelize.query("UPDATE `florist_blocked_dates` SET `site_slug` = 'ecomflorist' WHERE `site_slug` IS NULL OR `site_slug` = ''");
+  await sequelize.query("UPDATE `florist_orders` SET `site_slug` = 'ecomflorist' WHERE `site_slug` IS NULL OR `site_slug` = ''");
+
   // 2. Settings (single row)
   if ((await FloristSetting.count()) === 0) {
     await FloristSetting.create({
@@ -892,7 +969,654 @@ async function runBootstrap() {
     }
   }
 
-  console.log('[Florist] Schema, bilingual fields & social media verified automatically.');
+  // 8c. Seed isolated `bungapapan1` storefront (settings, categories, products, slots, testimonials, custom menus, template)
+  const bpTrustItems = [
+    {
+      key: 'guest',
+      enabled: true,
+      icon: 'Sparkles',
+      title_id: 'Pesan Tanpa Login',
+      sub_id: 'Langsung checkout tanpa daftar akun',
+      title_en: 'No Login Needed',
+      sub_en: 'Order instantly as a guest',
+    },
+    {
+      key: 'transparent',
+      enabled: true,
+      icon: 'ShieldCheck',
+      title_id: 'Harga Final All-In',
+      sub_id: 'Tanpa biaya tersembunyi setelah kirim',
+      title_en: 'All-In Transparent Price',
+      sub_en: 'Zero surprise fees after delivery',
+    },
+    {
+      key: 'pickup',
+      enabled: true,
+      icon: 'Truck',
+      title_id: 'Gratis Ambil Rangka',
+      sub_id: 'Rangka diambil kembali tanpa biaya',
+      title_en: 'Free Frame Pickup',
+      sub_en: 'No extra teardown or pickup fee',
+    },
+    {
+      key: 'proof',
+      enabled: true,
+      icon: 'Camera',
+      title_id: '2 Foto Bukti Asli',
+      sub_id: 'Foto jadi & foto terpasang di lokasi',
+      title_en: 'Dual Proof Photos',
+      sub_en: 'Workshop + on-site setup proof',
+    },
+  ];
+
+  const bpBankAccounts = [
+    { bank: 'BCA', account_number: '1234567890', account_name: 'PT Papan Kencana Flora', enabled: true },
+    { bank: 'Mandiri', account_number: '1370001234567', account_name: 'PT Papan Kencana Flora', enabled: true },
+    { bank: 'BRI', account_number: '012301001234509', account_name: 'PT Papan Kencana Flora', enabled: true },
+  ];
+
+  const bpDeliveryZones = [
+    { key: 'pusat', label_id: 'Dalam Kota / Pusat', label_en: 'Central City', fee: 0, eta_id: '3 - 4 jam setelah bayar', eta_en: '3 - 4 hrs after payment' },
+    { key: 'sekitar', label_id: 'Area Kota Sekitarnya', label_en: 'Greater Metro Area', fee: 50000, eta_id: '4 - 5 jam setelah bayar', eta_en: '4 - 5 hrs after payment' },
+    { key: 'pinggiran', label_id: 'Pinggiran / Luar Kota Terdekat', label_en: 'Suburbs / Outskirts', fee: 100000, eta_id: '5 - 6 jam setelah bayar', eta_en: '5 - 6 hrs after payment' },
+  ];
+
+  const bpSocialLinks = {
+    instagram: { enabled: true, url: 'https://instagram.com/papankencana.id' },
+    facebook: { enabled: true, url: 'https://facebook.com/papankencana.id' },
+    tiktok: { enabled: true, url: 'https://tiktok.com/@papankencana.id' },
+    youtube: { enabled: false, url: '' },
+    threads: { enabled: false, url: '' },
+    pinterest: { enabled: false, url: '' },
+    discord: { enabled: false, url: '' },
+    x: { enabled: false, url: '' },
+    linkedin: { enabled: false, url: '' },
+  };
+
+  if (!(await FloristSetting.findOne({ where: { site_slug: 'bungapapan1' } }))) {
+    await FloristSetting.create({
+      site_slug: 'bungapapan1',
+      store_name: 'PapanKencana',
+      store_tagline: 'KARANGAN BUNGA PAPAN RESMI',
+      store_logo: null,
+      store_address: 'Jl. Pangeran Antasari No. 88, Jakarta Selatan 12410',
+      store_phone: '6281298765432',
+      whatsapp_number: '6281298765432',
+      store_email: 'order@papankencana.id',
+      store_hours: 'Buka 24 Jam (Siaga Duka Cita & Acara Pagi)',
+      currency_symbol: 'Rp',
+      announcement_text: 'Pesan Tanpa Login | Harga Final All-In | Gratis Ongkir Dalam Kota & Gratis Ambil Rangka',
+      announcement_text_en: 'No Login Required | All-In Final Price | Free Central Delivery & Frame Pickup',
+      show_announcement: true,
+      theme_primary: '#143628',
+      theme_accent: '#EFE7D6',
+      theme_accent_deep: '#C59B43',
+      theme_bg: '#FBF9F5',
+      theme_hero_accent: '#9E2A3B',
+      trust_items_json: JSON.stringify(bpTrustItems),
+      hero_image: '/assets/bungapapan1/hero-banner.jpg',
+      hero_badge: 'OFFICIAL FLORAL BOARDS | ALL-IN TRANSPARENT PRICE',
+      hero_badge_id: 'KARANGAN BUNGA PAPAN | HARGA ALL-IN TRANSPARAN',
+      show_hero_badge: true,
+      hero_title: 'Send Dignified',
+      hero_title_id: 'Kirim Karangan Bunga Papan',
+      hero_title_accent: 'Floral Boards Easily',
+      hero_title_accent_id: 'Cepat, Mudah & Transparan',
+      show_hero_title: true,
+      hero_subtitle: 'Order in 2 minutes without creating an account. Fixed pricing upfront, free frame pickup, dual proof photos (before dispatch & on-site), zero extra fees after delivery.',
+      hero_subtitle_id: 'Pesan dalam 2 menit tanpa login atau daftar akun. Harga & ongkir pasti di depan, gratis ambil rangka, dapat foto hasil jadi & foto terpasang di lokasi. Tanpa biaya tambahan setelah pengantaran.',
+      show_hero_subtitle: true,
+      about_image: '/assets/bungapapan1/papan-double-vip.jpg',
+      about_kicker: 'About Our Workshop',
+      about_kicker_id: 'Tentang Workshop Kami',
+      about_title: 'Trusted by Families & Corporations',
+      about_title_id: 'Dipercaya Keluarga & Korporasi Setiap Hari',
+      about_body: 'PapanKencana is a dedicated floral board workshop specializing in Wedding, Grand Opening, Corporate Milestone, and Condolence boards. Every price shown includes custom lettering, sturdy framing, transparent zone delivery, and free frame collection after the event.',
+      about_body_id: 'PapanKencana adalah workshop spesialis karangan bunga papan untuk Pernikahan, Grand Opening, Pelantikan, dan Duka Cita. Setiap harga sudah final (all-in) mencakup penulisan teks kustom, rangka kokoh, ongkir zona transparan, dan pengambilan rangka kembali secara gratis.',
+      qris_image: '/assets/ecomflorist1/sample-qris.png',
+      qris_account_name: 'PT Papan Kencana Flora',
+      payment_instructions: '1. Bayar PERSIS sesuai Total Final yang tertera (tanpa biaya admin tersembunyi).\n2. Pilih QRIS atau Transfer Bank (BCA / Mandiri / BRI).\n3. Simpan bukti bayar lalu unggah di halaman Lacak Pesanan.\n4. Tim kami memverifikasi manual dan langsung memulai perangkaian papan.',
+      delivery_fee: 0,
+      free_delivery_min: 0,
+      min_lead_days: 0,
+      max_advance_days: 90,
+      instagram_url: 'https://instagram.com/papankencana.id',
+      tiktok_url: 'https://tiktok.com/@papankencana.id',
+      facebook_url: 'https://facebook.com/papankencana.id',
+      show_social_media: true,
+      social_links_json: JSON.stringify(bpSocialLinks),
+      bank_accounts_json: JSON.stringify(bpBankAccounts),
+      delivery_zones_json: JSON.stringify(bpDeliveryZones),
+      transparency_note_id: 'Harga yang Anda lihat saat checkout adalah Harga Final (Net). Sudah termasuk papan, penulisan nama & ucapan kustom, pemasangan logo (bila ada), ongkos kirim sesuai zona pilihan, dan pengambilan rangka setelah acara selesai. Tidak ada biaya bongkar, biaya malam tersembunyi, atau tagihan tambahan setelah pengantaran.',
+      transparency_note_en: 'The total shown at checkout is your Final Net Price. It covers the board, custom lettering, optional logo placement, transparent zone delivery, and free frame pickup after the event. Zero teardown charges or surprise fees after delivery.',
+      pickup_fee_note_id: 'Rp 0 (Gratis diambil kembali setelah acara)',
+      pickup_fee_note_en: 'Rp 0 (Free collection after event)',
+      seo_description: 'Pesan karangan bunga papan pernikahan, grand opening, selamat & sukses, dan duka cita tanpa login. Harga transparan all-in tanpa biaya tambahan setelah pengantaran.',
+    });
+  }
+
+  // Bunga Papan categories & occasions
+  const bpCats = [
+    { name: 'Standard Boards', name_id: 'Papan Standar', slug: 'papan-standar', description: 'Classic 2x1.25m single floral board.', description_id: 'Ukuran ideal 2x1,25 m untuk ucapan personal & kantor.', image_url: '/assets/bungapapan1/papan-opening.jpg', type: 'category', sort_order: 1 },
+    { name: 'Jumbo Boards', name_id: 'Papan Jumbo', slug: 'papan-jumbo', description: 'Spacious 2x1.5m rich floral border board.', description_id: 'Ukuran lega 2x1,5 m dengan rangkaian bunga lebih padat.', image_url: '/assets/bungapapan1/papan-wedding.jpg', type: 'category', sort_order: 2 },
+    { name: 'Double / VIP Tandem', name_id: 'Papan Gandeng VIP', slug: 'papan-gandeng', description: 'Grand 4x1.5m tandem board for VIP presence.', description_id: 'Ukuran megah 4x1,5 m (gandeng 2 papan) untuk kesan eksklusif.', image_url: '/assets/bungapapan1/papan-double-vip.jpg', type: 'category', sort_order: 3 },
+    { name: 'Acrylic / Rustic', name_id: 'Papan Akrilik & Rustik', slug: 'papan-akrilik', description: 'Modern frosted acrylic & dried flower easel.', description_id: 'Model modern akrilik & bunga kering untuk venue indoor/semi-outdoor.', image_url: '/assets/bungapapan1/papan-akrilik.jpg', type: 'category', sort_order: 4 },
+    { name: 'Standing Flower', name_id: 'Standing Flower', slug: 'standing-flower', description: 'Tall luxury pedestal fresh flower arrangement.', description_id: 'Rangkaian bunga berdiri mewah dengan kaki besi emas.', image_url: '/assets/bungapapan1/standing-flower.jpg', type: 'category', sort_order: 5 },
+    { name: 'Wedding', name_id: 'Pernikahan', slug: 'pernikahan', description: 'Happy Wedding boards in blush, maroon, and gold.', description_id: 'Ucapan Happy Wedding nuansa elegan romantis.', image_url: '/assets/bungapapan1/papan-wedding.jpg', type: 'occasion', sort_order: 1 },
+    { name: 'Grand Opening', name_id: 'Grand Opening & Sukses', slug: 'grand-opening', description: 'Vibrant congratulations for new openings & milestones.', description_id: 'Selamat & Sukses peresmian toko, kantor, dan cabang baru.', image_url: '/assets/bungapapan1/papan-opening.jpg', type: 'occasion', sort_order: 2 },
+    { name: 'Condolences', name_id: 'Duka Cita', slug: 'duka-cita', description: 'Serene white & navy sympathy boards dispatched swiftly.', description_id: 'Turut Berduka Cita bernuansa tenang, siap kirim cepat 24 jam.', image_url: '/assets/bungapapan1/papan-duka.jpg', type: 'occasion', sort_order: 3 },
+    { name: 'Graduation & Inauguration', name_id: 'Pelantikan & Wisuda', slug: 'pelantikan-wisuda', description: 'Honor promotions, inaugurations, and graduations.', description_id: 'Apresiasi promosi jabatan, pelantikan, dan kelulusan.', image_url: '/assets/bungapapan1/papan-akrilik.jpg', type: 'occasion', sort_order: 4 },
+    { name: 'Corporate Anniversary', name_id: 'HUT Perusahaan', slug: 'hut-perusahaan', description: 'Premium VIP boards for company milestones.', description_id: 'Papan resmi HUT & pencapaian korporasi.', image_url: '/assets/bungapapan1/papan-double-vip.jpg', type: 'occasion', sort_order: 5 },
+  ];
+  for (const c of bpCats) {
+    await FloristCategory.findOrCreate({
+      where: { site_slug: 'bungapapan1', slug: c.slug },
+      defaults: { ...c, site_slug: 'bungapapan1', is_active: true },
+    });
+  }
+
+  // Bunga Papan products
+  if ((await FloristProduct.count({ where: { site_slug: 'bungapapan1' } })) === 0) {
+    const bpCatRows = await FloristCategory.findAll({ where: { site_slug: 'bungapapan1' } });
+    const bpCid = Object.fromEntries(bpCatRows.map((r) => [r.slug, r.id]));
+    const bpProducts = [
+      {
+        name: 'Royal Maroon Wedding Board',
+        name_id: 'Papan Happy Wedding Royal Maroon',
+        slug: 'papan-wedding-royal-maroon',
+        category_id: bpCid['papan-jumbo'],
+        occasion_id: bpCid['pernikahan'],
+        size_spec: '200 x 150 cm',
+        material_type: 'Bunga Suyok Segar & Aksen Emas',
+        lead_time_hours: 4,
+        price_includes_note: 'Sudah termasuk teks kustom, rangka, & gratis ambil kembali',
+        description: 'Luxurious 2x1.5m wedding floral board with blush pink, ivory white, and champagne gold flower clusters framing a refined deep maroon center panel.',
+        description_id: 'Karangan bunga papan pernikahan ukuran 2x1,5 m dengan perpaduan bunga merah muda lembut, putih gading, dan emas di panel beludru maroon elegan. Harga sudah final termasuk teks ucapan kustom dan gratis pengambilan rangka setelah resepsi.',
+        price: 650000,
+        stock: 25,
+        images_json: ['/assets/bungapapan1/papan-wedding.jpg'],
+        is_featured: true,
+        is_bestseller: true,
+        rating: 4.9,
+        review_count: 142,
+      },
+      {
+        name: 'Emerald Grand Opening Board',
+        name_id: 'Papan Selamat & Sukses Emerald',
+        slug: 'papan-grand-opening-emerald',
+        category_id: bpCid['papan-standar'],
+        occasion_id: bpCid['grand-opening'],
+        size_spec: '200 x 125 cm',
+        material_type: 'Bunga Segar Warna Cerah',
+        lead_time_hours: 3,
+        price_includes_note: 'Sudah termasuk teks kustom, rangka, & gratis ambil kembali',
+        description: 'Vibrant orange, crimson, yellow, and white fresh blooms framing a deep emerald center panel to celebrate grand openings and business launches.',
+        description_id: 'Papan ucapan Selamat & Sukses ukuran 2x1,25 m berwarna cerah merah, oranye, kuning, dan putih yang mencolok di depan toko/kantor. Cocok untuk Grand Opening & peresmian cabang baru.',
+        price: 550000,
+        stock: 30,
+        images_json: ['/assets/bungapapan1/papan-opening.jpg'],
+        is_featured: true,
+        is_bestseller: true,
+        rating: 4.9,
+        review_count: 118,
+      },
+      {
+        name: 'Serene Navy Condolence Board',
+        name_id: 'Papan Turut Berduka Cita Navy Putih',
+        slug: 'papan-duka-cita-navy-putih',
+        category_id: bpCid['papan-jumbo'],
+        occasion_id: bpCid['duka-cita'],
+        size_spec: '200 x 150 cm',
+        material_type: 'Krisan Putih, Lili & Mawar Kuning Lembut',
+        lead_time_hours: 3,
+        price_includes_note: 'Prioritas kirim cepat | Gratis ambil rangka',
+        description: 'Respectful condolence board in calm deep navy blue bordered with crisp white chrysanthemums, lilies, and pale yellow accents. Fast priority dispatch available.',
+        description_id: 'Karangan bunga papan duka cita bernuansa tenang biru dongker & putih dengan krisan segar, lili putih, dan aksen kuning lembut. Prioritas produksi & pengiriman cepat 24 jam tanpa biaya lembur tersembunyi.',
+        price: 600000,
+        stock: 40,
+        images_json: ['/assets/bungapapan1/papan-duka.jpg'],
+        is_featured: true,
+        is_bestseller: true,
+        rating: 5.0,
+        review_count: 96,
+      },
+      {
+        name: 'Grand Double VIP Tandem Board',
+        name_id: 'Papan Gandeng VIP Double 4 Meter',
+        slug: 'papan-gandeng-vip-double',
+        category_id: bpCid['papan-gandeng'],
+        occasion_id: bpCid['hut-perusahaan'],
+        size_spec: '400 x 150 cm (Gandeng 2)',
+        material_type: 'Full Bunga Suyok Segar Padat + Logo',
+        lead_time_hours: 5,
+        price_includes_note: 'Termasuk cetak logo perusahaan | Gratis ambil rangka',
+        description: 'Extra-wide 4x1.5m tandem board designed for corporate directors, associations, and VIP events. Includes complimentary company logo placement.',
+        description_id: 'Papan bunga gandeng megah ukuran 4x1,5 m yang paling menonjol di lobi hotel atau gedung acara. Ideal untuk direksi, asosiasi, dan instansi. Sudah termasuk penempatan logo perusahaan & rangka ganda.',
+        price: 1650000,
+        stock: 12,
+        images_json: ['/assets/bungapapan1/papan-double-vip.jpg'],
+        is_featured: true,
+        is_bestseller: true,
+        rating: 5.0,
+        review_count: 64,
+      },
+      {
+        name: 'Modern Frosted Acrylic Rustic Board',
+        name_id: 'Papan Bunga Akrilik Rustik Modern',
+        slug: 'papan-akrilik-rustik-modern',
+        category_id: bpCid['papan-akrilik'],
+        occasion_id: bpCid['pelantikan-wisuda'],
+        size_spec: '80 x 120 cm + Easel Emas',
+        material_type: 'Akrilik Matte & Bunga Kering / Pampas',
+        lead_time_hours: 4,
+        price_includes_note: 'Sudah termasuk cetak stiker ucapan & easel besi emas',
+        description: 'Contemporary frosted acrylic board on a gold metal easel with dried pampas, cream roses, and eucalyptus. Perfect for indoor cafes, malls, and hotel ballrooms.',
+        description_id: 'Papan bunga modern berbahan akrilik matte di atas easel besi emas dengan hiasan pampas, mawar krem, dan eucalyptus. Cocok untuk venue indoor, mall, kafe, dan ballroom hotel.',
+        price: 750000,
+        stock: 18,
+        images_json: ['/assets/bungapapan1/papan-akrilik.jpg'],
+        is_featured: true,
+        is_bestseller: true,
+        rating: 4.9,
+        review_count: 79,
+      },
+      {
+        name: 'Luxury Gold Standing Flower',
+        name_id: 'Standing Flower Lily & Rose Gold',
+        slug: 'standing-flower-lily-gold',
+        category_id: bpCid['standing-flower'],
+        occasion_id: bpCid['grand-opening'],
+        size_spec: 'Tinggi ~160 cm (Kaki Besi)',
+        material_type: 'Lili Oriental, Mawar Champagne & Baby Breath',
+        lead_time_hours: 3,
+        price_includes_note: 'Termasuk kartu ucapan eksklusif & kaki standing',
+        description: 'Tall fresh floral standing arrangement featuring white oriental lilies, champagne roses, and soft eucalyptus on a sleek gold pedestal.',
+        description_id: 'Rangkaian standing flower tinggi ~160 cm berisi lili oriental putih, mawar champagne, dan eucalyptus di atas kaki besi emas mewah. Elegan diletakkan di pintu masuk acara atau lobi kantor.',
+        price: 850000,
+        stock: 15,
+        images_json: ['/assets/bungapapan1/standing-flower.jpg'],
+        is_featured: true,
+        is_bestseller: false,
+        rating: 4.9,
+        review_count: 58,
+      },
+      {
+        name: 'Classic Congratulatory Standard Board',
+        name_id: 'Papan Ucapan Selamat Ekonomis',
+        slug: 'papan-ucapan-selamat-ekonomis',
+        category_id: bpCid['papan-standar'],
+        occasion_id: bpCid['pelantikan-wisuda'],
+        size_spec: '200 x 125 cm',
+        material_type: 'Bunga Artificial Satin & Aksen Segar',
+        lead_time_hours: 3,
+        price_includes_note: 'All-in tanpa biaya tambahan | Rangka diambil gratis',
+        description: 'Clean, bright, and budget-friendly 2x1.25m floral board for graduations, promotions, and openings with crisp legible lettering.',
+        description_id: 'Pilihan rapi dan hemat ukuran 2x1,25 m untuk ucapan wisuda, promosi jabatan, atau pembukaan usaha dengan tulisan jelas dan warna cerah. Tanpa biaya tersembunyi.',
+        price: 425000,
+        stock: 35,
+        images_json: ['/assets/bungapapan1/hero-banner.jpg', '/assets/bungapapan1/papan-opening.jpg'],
+        is_featured: false,
+        is_bestseller: false,
+        rating: 4.8,
+        review_count: 84,
+      },
+      {
+        name: 'Express Condolence Standard Board',
+        name_id: 'Papan Duka Cita Standar Siaga Cepat',
+        slug: 'papan-duka-cita-standar-cepat',
+        category_id: bpCid['papan-standar'],
+        occasion_id: bpCid['duka-cita'],
+        size_spec: '200 x 125 cm',
+        material_type: 'Bunga Krisan Putih & Hijau Tenang',
+        lead_time_hours: 2,
+        price_includes_note: 'Siap kirim 2-3 jam | Tanpa biaya tambahan',
+        description: 'Promptly dispatched 2x1.25m white and navy condolence floral board, built with clean respectful composition and zero rush surcharges.',
+        description_id: 'Papan turut berduka cita ukuran 2x1,25 m yang disiapkan cepat (2-3 jam) tanpa biaya kilat tersembunyi. Tampil sopan, rapi, dan tetap dilengkapi foto terpasang di lokasi.',
+        price: 450000,
+        stock: 40,
+        images_json: ['/assets/bungapapan1/papan-duka.jpg'],
+        is_featured: false,
+        is_bestseller: false,
+        rating: 4.9,
+        review_count: 71,
+      },
+    ];
+    for (const p of bpProducts) {
+      await FloristProduct.findOrCreate({
+        where: { site_slug: 'bungapapan1', slug: p.slug },
+        defaults: { ...p, site_slug: 'bungapapan1', is_available: true, is_active: true },
+      });
+    }
+  }
+
+  // Bunga Papan delivery slots (incl. early morning wedding & night condolence)
+  if ((await FloristDeliverySlot.count({ where: { site_slug: 'bungapapan1' } })) === 0) {
+    await FloristDeliverySlot.bulkCreate([
+      { site_slug: 'bungapapan1', slot_label: 'Pagi / Acara Awal (07:00 - 10:00)', start_time: '07:00', end_time: '10:00', max_capacity: 8, is_active: true },
+      { site_slug: 'bungapapan1', slot_label: 'Siang (10:00 - 14:00)', start_time: '10:00', end_time: '14:00', max_capacity: 8, is_active: true },
+      { site_slug: 'bungapapan1', slot_label: 'Sore (14:00 - 18:00)', start_time: '14:00', end_time: '18:00', max_capacity: 8, is_active: true },
+      { site_slug: 'bungapapan1', slot_label: 'Malam / Siaga Duka Cita (18:00 - 22:00)', start_time: '18:00', end_time: '22:00', max_capacity: 6, is_active: true },
+    ]);
+  }
+
+  // Bunga Papan testimonials
+  if ((await FloristTestimonial.count({ where: { site_slug: 'bungapapan1' } })) === 0) {
+    await FloristTestimonial.bulkCreate([
+      {
+        site_slug: 'bungapapan1',
+        customer_name: 'Hendra Wijaya - PT Sinar Mandiri',
+        occasion: 'Papan Gandeng VIP Grand Opening',
+        occasion_en: 'VIP Tandem Grand Opening Board',
+        quote: 'Paling enak karena tidak perlu daftar akun segala. Langsung isi teks papan, lihat preview, bayar persis sesuai invoice tanpa biaya tambahan ambil rangka. Dapat foto jadi & foto terpasang di depan hotel!',
+        quote_en: 'So convenient because no account signup is needed. We entered the board text, previewed it live, paid the exact invoice with zero pickup fee, and received both workshop and on-site photos!',
+        rating: 5,
+        is_active: true,
+      },
+      {
+        site_slug: 'bungapapan1',
+        customer_name: 'Rina Marlina',
+        occasion: 'Papan Turut Berduka Cita',
+        occasion_en: 'Condolence Floral Board',
+        quote: 'Pesan mendadak malam hari dan tetap transparan, tidak ada biaya kilat tambahan. Dalam 3 jam papan sudah terpasang rapi di rumah duka lengkap dengan bukti fotonya.',
+        quote_en: 'Ordered urgently in the evening with completely transparent pricing - zero rush surcharge. Within 3 hours it was neatly placed at the funeral home with photo proof.',
+        rating: 5,
+        is_active: true,
+      },
+      {
+        site_slug: 'bungapapan1',
+        customer_name: 'Budi Santoso - HRD Nusantara Tech',
+        occasion: 'Papan Happy Wedding',
+        occasion_en: 'Happy Wedding Board',
+        quote: 'Tim admin perusahaan kami sangat terbantu dengan harga nett dan rincian ongkir zona yang jelas sejak awal. Sangat rapi untuk keperluan reimbursement kantor.',
+        quote_en: 'Our corporate admin team loved the net pricing and upfront zone delivery breakdown. Clean and straightforward for company reimbursement.',
+        rating: 5,
+        is_active: true,
+      },
+    ]);
+  }
+
+  // Bunga Papan custom menus (system Tentang + editable Transparansi Harga)
+  if ((await FloristCustomMenu.count({ where: { site_slug: 'bungapapan1' } })) === 0) {
+    await FloristCustomMenu.create({
+      site_slug: 'bungapapan1',
+      slug: 'tentang',
+      menu_label_id: 'Tentang',
+      menu_label_en: 'About',
+      kicker_id: 'Tentang PapanKencana',
+      kicker_en: 'About PapanKencana',
+      title_id: 'Workshop Bunga Papan Profesional & Transparan',
+      title_en: 'Professional & Transparent Floral Board Workshop',
+      body_id: 'PapanKencana melayani pemesanan karangan bunga papan untuk Pernikahan, Grand Opening, Pelantikan, HUT Perusahaan, dan Duka Cita.\n\nKami memahami kebutuhan pemesan cepat & korporasi: tidak perlu login/daftar akun, teks ucapan dapat dipreview langsung agar bebas salah ketik, harga sudah all-in (termasuk rangka, penulisan nama, dan pengambilan kembali gratis), serta Anda selalu menerima foto hasil jadi sebelum kirim dan foto bukti terpasang di lokasi.',
+      body_en: 'PapanKencana crafts floral boards for Weddings, Grand Openings, Inaugurations, Corporate Milestones, and Condolences.\n\nDesigned for speed and trust: no account signup required, live board text preview to avoid typos, all-in transparent pricing including free frame collection, plus both workshop and on-site installation proof photos.',
+      image_url: '/assets/bungapapan1/papan-double-vip.jpg',
+      show_cta: true,
+      cta_label_id: 'Lihat Katalog Papan',
+      cta_label_en: 'Browse Boards',
+      cta_target: 'shop',
+      sort_order: 1,
+      is_system: true,
+      is_active: true,
+    });
+    await FloristCustomMenu.create({
+      site_slug: 'bungapapan1',
+      slug: 'transparansi',
+      menu_label_id: 'Jaminan Harga',
+      menu_label_en: 'Price Promise',
+      kicker_id: '100% Tanpa Biaya Tersembunyi',
+      kicker_en: 'Zero Hidden Fees',
+      title_id: 'Komitmen Harga Final, Pembayaran Jelas & Antar Tepat Waktu',
+      title_en: 'Final Net Price, Clear Payment & Reliable Delivery',
+      body_id: '1. Harga Tertera = Harga Final (All-In)\nSudah termasuk papan bunga, rangka kayu/bambu, penulisan judul, nama penerima, nama pengirim, dan penempatan logo (untuk papan VIP/gandeng).\n\n2. Gratis Pengambilan / Bongkar Rangka (Rp 0)\nSetelah acara selesai, tim kami menjemput kembali rangka papan tanpa biaya tambahan kepada pemesan maupun tuan rumah.\n\n3. Ongkir Pasti Sesuai Zona Sejak Awal\nTarif pengiriman ditentukan sebelum checkout berdasarkan zona wilayah. Tidak ada tagihan tambahan setelah papan diantar.\n\n4. Bukti Ganda Sebelum & Sesudah Kirim\nAnda mendapatkan Foto Hasil Jadi dari workshop dan Foto Bukti Terpasang di lokasi langsung di halaman Lacak Pesanan.',
+      body_en: '1. Displayed Price = Final All-In Price\nCovers the floral board, frame, custom headline, recipient, sender, and optional logo placement.\n\n2. Free Frame Pickup (Rp 0)\nWe collect the board frame after the event at no extra charge to you or the venue.\n\n3. Upfront Zone Delivery Rates\nDelivery cost is locked at checkout by zone. Zero extra invoices after drop-off.\n\n4. Dual Proof Photos\nReceive both a workshop completion photo and an on-site setup photo right on your tracking page.',
+      image_url: '/assets/bungapapan1/papan-opening.jpg',
+      show_cta: true,
+      cta_label_id: 'Pesan Sekarang Tanpa Login',
+      cta_label_en: 'Order Now (No Login)',
+      cta_target: 'shop',
+      sort_order: 2,
+      is_system: false,
+      is_active: true,
+    });
+  }
+
+  // Register bungapapan1 inside main jalintech templates catalog
+  if (ecomCatExtra && !(await Template.findOne({ where: { slug: 'bungapapan1' } }))) {
+    const bpTpl = await Template.create({
+      category_id: ecomCatExtra.id,
+      name: 'bungapapan1',
+      slug: 'bungapapan1',
+      short_description:
+        'Template website usaha karangan bunga papan ucapan (Wedding, Grand Opening, Duka Cita) dengan pemesanan super mudah tanpa login/daftar, preview teks papan live, harga final transparan, zona ongkir jelas, QRIS/Transfer, dan foto bukti terpasang di lokasi.',
+      full_description:
+        'Dirancang khusus untuk bisnis karangan bunga papan Indonesia. Berbeda dengan toko buket tangan/hampers, bungapapan1 menyediakan form teks papan wajib (Judul, Penerima/Acara, Pengirim, Logo Perusahaan) dengan live preview visual papan, checkout super cepat tanpa wajib login/daftar akun, rincian harga final all-in (termasuk rangka, teks, ongkir zona, & gratis ambil rangka kembali), pembayaran QRIS atau Transfer Bank, lacak pesanan tanpa login dengan 2 foto bukti (hasil jadi di workshop & terpasang di lokasi), serta admin dashboard Bahasa Indonesia lengkap.',
+      starting_price: 599000,
+      demo_route: '/demo/bungapapan1',
+      cover_image: '/assets/bungapapan1/hero-banner.jpg',
+      tech_stack: ['React', 'Tailwind CSS', 'Guest Checkout', 'Live Board Preview', 'QRIS & MySQL Admin'],
+      pages_included: [
+        'Beranda & Filter Acara (Wedding / Opening / Duka)',
+        'Katalog Spesifikasi Ukuran & Harga All-In',
+        'Checkout Cepat Tanpa Login + Live Preview Teks Papan',
+        'Tabel Zona Ongkir & Jaminan Tanpa Biaya Tambahan',
+        'Lacak Pesanan Tanpa Login + 2 Foto Bukti Kirim',
+        'Dashboard Admin Pemilik + Bulk Import & Export CSV',
+      ],
+      responsive_support: true,
+      popularity_score: 108,
+      is_featured: true,
+      is_published: true,
+    });
+    const bpFeats = [
+      'Checkout super mudah tanpa wajib login/daftar akun + lacak pesanan cukup No. Order & No. WA',
+      'Live preview teks papan (Judul, Penerima, Pengirim) & opsional upload logo perusahaan',
+      'Harga 100% transparan all-in (zona ongkir pasti di awal, gratis ambil rangka Rp 0)',
+      'Pembayaran QRIS & Transfer Bank + verifikasi manual & 2 foto bukti (hasil jadi & terpasang)',
+      'Fitur lengkap admin: Bulk import Excel+ZIP, Custom Menu, Testimoni, Kalender Slot & Export CSV',
+    ];
+    for (let i = 0; i < bpFeats.length; i++) {
+      await TemplateFeature.create({ template_id: bpTpl.id, feature_text: bpFeats[i], sort_order: i });
+    }
+  }
+
+  // 8d. Seed isolated per-template settings/testimonials/custom menus & catalog entry for `bungapapan2` (Corporate Minimalist)
+  const bp2TrustItems = [
+    { key: 'guest', enabled: true, icon: 'Sparkles', title_id: 'Order Cepat Tanpa Akun', sub_id: 'Tanpa login atau registrasi ribet', title_en: 'No-Account Checkout', sub_en: 'Zero signup friction' },
+    { key: 'net', enabled: true, icon: 'ShieldCheck', title_id: 'Invoice Nett All-In', sub_id: 'Tanpa biaya tambahan tersembunyi', title_en: 'Nett All-In Invoice', sub_en: 'Clear corporate billing' },
+    { key: 'logo', enabled: true, icon: 'Award', title_id: 'Gratis Logo Perusahaan', sub_id: 'Cocok untuk direksi & instansi', title_en: 'Free Company Logo', sub_en: 'Ready for corporate orders' },
+    { key: 'proof', enabled: true, icon: 'Camera', title_id: 'Laporan 2 Foto Bukti', sub_id: 'Workshop & terpasang di lokasi', title_en: 'Dual Proof Report', sub_en: 'Workshop + on-site photo' },
+  ];
+
+  const bp2SocialLinks = {
+    instagram: { enabled: true, url: 'https://instagram.com/sentrapapan.id' },
+    linkedin: { enabled: true, url: 'https://linkedin.com/company/sentrapapan' },
+    facebook: { enabled: true, url: 'https://facebook.com/sentrapapan.id' },
+    tiktok: { enabled: false, url: '' },
+    youtube: { enabled: false, url: '' },
+    threads: { enabled: false, url: '' },
+    pinterest: { enabled: false, url: '' },
+    discord: { enabled: false, url: '' },
+    x: { enabled: false, url: '' },
+  };
+
+  if (!(await FloristSetting.findOne({ where: { site_slug: 'bungapapan2' } }))) {
+    await FloristSetting.create({
+      site_slug: 'bungapapan2',
+      store_name: 'SentraPapan Executive',
+      store_tagline: 'CORPORATE FLORAL BOARDS',
+      store_logo: null,
+      store_address: 'Gedung Graha Flora Lt. 1, Jl. TB Simatupang Kav. 22, Jakarta Selatan',
+      store_phone: '6281199887766',
+      whatsapp_number: '6281199887766',
+      store_email: 'corporate@sentrapapan.id',
+      store_hours: 'Layanan 24 Jam (Prioritas Korporasi & Duka Cita)',
+      currency_symbol: 'Rp',
+      announcement_text: 'Tanpa Login | Invoice Nett All-In | Gratis Pasang Logo Perusahaan & Ambil Rangka',
+      announcement_text_en: 'No Login Required | Nett All-In Invoice | Free Company Logo & Frame Pickup',
+      show_announcement: true,
+      theme_primary: '#0F172A',
+      theme_accent: '#E2E8F0',
+      theme_accent_deep: '#1D4ED8',
+      theme_bg: '#F8FAFC',
+      theme_hero_accent: '#1D4ED8',
+      trust_items_json: JSON.stringify(bp2TrustItems),
+      hero_image: '/assets/bungapapan1/papan-double-vip.jpg',
+      hero_badge: 'EXECUTIVE FLORAL BOARD SERVICE | ZERO HIDDEN FEES',
+      hero_badge_id: 'LAYANAN BUNGA PAPAN KORPORAT & PERSONAL',
+      show_hero_badge: true,
+      hero_title: 'Executive Floral Boards',
+      hero_title_id: 'Bunga Papan Profesional',
+      hero_title_accent: 'Transparent & Effortless',
+      hero_title_accent_id: 'Transparan, Cepat & Tanpa Login',
+      show_hero_title: true,
+      hero_subtitle: 'Built for busy teams and families. No registration required, live text preview, fixed zone delivery pricing, QRIS & bank transfer, zero extra fees after delivery.',
+      hero_subtitle_id: 'Dirancang untuk admin perusahaan, HRD, dan keluarga yang butuh pemesanan rapi dan cepat. Tanpa daftar akun, preview teks papan live, ongkir zona pasti di depan, dan bebas biaya tambahan setelah pengantaran.',
+      show_hero_subtitle: true,
+      about_image: '/assets/bungapapan1/papan-akrilik.jpg',
+      about_kicker: 'Corporate Standard',
+      about_kicker_id: 'Standar Layanan Kami',
+      about_title: 'Clean Pricing, Reliable Dispatch',
+      about_title_id: 'Satu Harga Nett, Laporan Foto Lengkap',
+      about_body: 'SentraPapan Executive streamlines floral board ordering with clean nett invoices, instant guest tracking, and dual proof photos (workshop completion & on-site placement).',
+      about_body_id: 'SentraPapan Executive menghadirkan standar baru pemesanan karangan bunga papan: satu harga nett all-in untuk kemudahan reimbursement kantor, pelacakan tanpa login, dan laporan dua foto bukti asli.',
+      qris_image: '/assets/ecomflorist1/sample-qris.png',
+      qris_account_name: 'SentraPapan Executive',
+      payment_instructions: '1. Transfer atau scan QRIS sesuai Total Final (tanpa biaya admin tambahan).\n2. Simpan bukti bayar dan unggah pada halaman Lacak Pesanan.\n3. Tim verifikasi manual langsung memproses antrean produksi & mengirimkan foto bukti.',
+      delivery_fee: 0,
+      free_delivery_min: 0,
+      min_lead_days: 0,
+      max_advance_days: 90,
+      instagram_url: 'https://instagram.com/sentrapapan.id',
+      facebook_url: 'https://facebook.com/sentrapapan.id',
+      tiktok_url: '',
+      show_social_media: true,
+      social_links_json: JSON.stringify(bp2SocialLinks),
+      bank_accounts_json: JSON.stringify(bpBankAccounts),
+      delivery_zones_json: JSON.stringify(bpDeliveryZones),
+      transparency_note_id: 'Seluruh harga di SentraPapan Executive bersifat final (Nett All-In): sudah termasuk rangka, penulisan teks ucapan & gelar, pemasangan logo perusahaan, ongkir zona pilihan, serta pengambilan rangka kembali secara gratis (Rp 0). Tidak ada tagihan tambahan setelah papan terpasang.',
+      transparency_note_en: 'All prices at SentraPapan Executive are Final Nett All-In: covering frame, custom lettering, optional company logo, fixed zone delivery, and free frame collection (Rp 0). Zero post-delivery charges.',
+      pickup_fee_note_id: 'Rp 0 (Gratis dijemput setelah acara)',
+      pickup_fee_note_en: 'Rp 0 (Free pickup after event)',
+      seo_description: 'Pesan karangan bunga papan korporat, grand opening, pernikahan & duka cita bergaya minimalis modern tanpa login. Harga nett transparan & bukti foto ganda.',
+    });
+  }
+
+  if ((await FloristTestimonial.count({ where: { site_slug: 'bungapapan2' } })) === 0) {
+    await FloristTestimonial.bulkCreate([
+      {
+        site_slug: 'bungapapan2',
+        customer_name: 'Dian Pertiwi - Sekretaris Direksi',
+        occasion: 'Papan Gandeng VIP & Akrilik',
+        occasion_en: 'VIP Tandem & Acrylic Boards',
+        quote: 'Tampilannya profesional, sangat cocok saat direksi minta kirim papan mendadak. Tidak perlu login, invoice nett jelas tanpa biaya bongkar, langsung beres dalam 5 menit.',
+        quote_en: 'Professional look and fast workflow for urgent director requests. No login needed, clean nett invoice with zero teardown fees.',
+        rating: 5,
+        is_active: true,
+      },
+      {
+        site_slug: 'bungapapan2',
+        customer_name: 'Arief Rahman - Operations Manager',
+        occasion: 'Grand Opening Cabang',
+        occasion_en: 'Branch Grand Opening',
+        quote: 'Sangat puas dengan dua foto bukti (hasil jadi di workshop & terpasang di depan gedung). Transparansi zona ongkirnya membuat approval keuangan sangat cepat.',
+        quote_en: 'Loved receiving both workshop and on-site photos. Transparent delivery zone rates made finance approval effortless.',
+        rating: 5,
+        is_active: true,
+      },
+      {
+        site_slug: 'bungapapan2',
+        customer_name: 'Siska Wijaya',
+        occasion: 'Duka Cita & Pernikahan',
+        occasion_en: 'Condolences & Wedding',
+        quote: 'Fitur preview teks papan sangat membantu menghindari salah ketik gelar nama. Proses antar tepat waktu dan benar-benar tidak ada biaya tambahan.',
+        quote_en: 'Live board text preview helped prevent spelling errors on titles. On-time delivery with zero extra fees.',
+        rating: 5,
+        is_active: true,
+      },
+    ]);
+  }
+
+  if ((await FloristCustomMenu.count({ where: { site_slug: 'bungapapan2' } })) === 0) {
+    await FloristCustomMenu.create({
+      site_slug: 'bungapapan2',
+      slug: 'tentang',
+      menu_label_id: 'Tentang',
+      menu_label_en: 'About',
+      kicker_id: 'SentraPapan Executive',
+      kicker_en: 'SentraPapan Executive',
+      title_id: 'Mitra Bunga Papan Minimalis untuk Korporasi & Keluarga',
+      title_en: 'Minimalist Floral Board Partner for Teams & Families',
+      body_id: 'Kami menggabungkan kualitas rangkaian bunga papan resmi dengan pengalaman pemesanan modern yang serba jelas.\n\nCocok untuk tim HRD, sekretaris direksi, panitia acara, maupun keluarga yang menginginkan proses pemesanan tanpa login, nota harga nett transparan, dan kepastian foto bukti pengiriman di lokasi.',
+      body_en: 'Combining dignified floral boards with a crisp modern ordering experience.\n\nIdeal for corporate admins, executives, and families seeking fast guest checkout, transparent nett invoices, and verified on-site photo proof.',
+      image_url: '/assets/bungapapan1/papan-akrilik.jpg',
+      show_cta: true,
+      cta_label_id: 'Jelajahi Katalog',
+      cta_label_en: 'Explore Boards',
+      cta_target: 'shop',
+      sort_order: 1,
+      is_system: true,
+      is_active: true,
+    });
+    await FloristCustomMenu.create({
+      site_slug: 'bungapapan2',
+      slug: 'standar-harga',
+      menu_label_id: 'Standar Harga',
+      menu_label_en: 'Nett Pricing',
+      kicker_id: 'Transparansi Penuh',
+      kicker_en: 'Full Transparency',
+      title_id: 'Kebijakan Harga Nett & Pengantaran Tanpa Biaya Tambahan',
+      title_en: 'Nett Pricing & Zero Post-Delivery Fee Policy',
+      body_id: '1. Harga Katalog = Harga Final\nTidak ada markup tersembunyi untuk teks panjang standar, gelar, atau logo perusahaan.\n\n2. Tarif Zona Pengiriman Tetap\nDipilih langsung saat checkout sesuai area gedung/lokasi acara.\n\n3. Gratis Ambil / Bongkar Rangka (Rp 0)\nRangka dijemput kembali oleh tim kami setelah acara selesai tanpa biaya tambahan.',
+      body_en: '1. Catalog Price = Final Price\nNo hidden markup for standard headlines, titles, or company logo.\n\n2. Fixed Delivery Zones\nChosen directly at checkout based on venue area.\n\n3. Free Frame Collection (Rp 0)\nWe collect the frame after the event at zero extra cost.',
+      image_url: '/assets/bungapapan1/papan-double-vip.jpg',
+      show_cta: true,
+      cta_label_id: 'Pesan Tanpa Login',
+      cta_label_en: 'Order Without Login',
+      cta_target: 'shop',
+      sort_order: 2,
+      is_system: false,
+      is_active: true,
+    });
+  }
+
+  if (ecomCatExtra && !(await Template.findOne({ where: { slug: 'bungapapan2' } }))) {
+    const bp2Tpl = await Template.create({
+      category_id: ecomCatExtra.id,
+      name: 'bungapapan2',
+      slug: 'bungapapan2',
+      short_description:
+        'Template usaha karangan bunga papan bergaya Corporate Minimalist (Slate & Royal Blue) untuk HRD, direksi & keluarga dengan checkout cepat tanpa login, live preview teks papan, invoice nett transparan, dan laporan 2 foto bukti.',
+      full_description:
+        'SentraPapan Executive (bungapapan2) menawarkan tampilan korporat modern yang tajam, tenang, dan profesional. Terhubung dengan katalog, bulk import, slot pengiriman, QRIS/Transfer Bank, dan guest checkout bunga papan. Dilengkapi pengaturan toko, testimoni, dan menu custom terisolasi khusus bungapapan2.',
+      starting_price: 599000,
+      demo_route: '/demo/bungapapan2',
+      cover_image: '/assets/bungapapan1/papan-double-vip.jpg',
+      tech_stack: ['React', 'Tailwind CSS', 'Corporate Minimalist UI', 'Guest Checkout', 'QRIS & MySQL Admin'],
+      pages_included: [
+        'Beranda Executive & Filter Cepat',
+        'Katalog Spesifikasi & Harga Nett All-In',
+        'Checkout Cepat Tanpa Login + Live Preview Papan',
+        'Matriks Zona Ongkir & Transparansi Rp 0',
+        'Lacak Pesanan Tanpa Login + 2 Foto Bukti',
+        'Dashboard Admin Pemilik Lengkap',
+      ],
+      responsive_support: true,
+      popularity_score: 107,
+      is_featured: true,
+      is_published: true,
+    });
+    const bp2Feats = [
+      'Gaya visual Corporate Minimalist (Midnight Slate & Royal Blue) untuk segmen kantor & VIP',
+      'Checkout super cepat tanpa login/daftar akun + lacak pesanan cukup No. Order & No. WA',
+      'Live preview teks papan & opsional upload logo perusahaan gratis',
+      'Harga nett all-in transparan (zona ongkir pasti di awal, gratis ambil rangka Rp 0)',
+      'Terisolasi per template: Pengaturan toko, rekening, zona ongkir, testimoni & menu custom sendiri',
+    ];
+    for (let i = 0; i < bp2Feats.length; i++) {
+      await TemplateFeature.create({ template_id: bp2Tpl.id, feature_text: bp2Feats[i], sort_order: i });
+    }
+  }
+
+  console.log('[Florist] Schema, bilingual fields, social media & bungapapan1..2 verified automatically.');
 }
 
 function ensureFloristReady() {

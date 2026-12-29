@@ -119,12 +119,15 @@ router.post('/florist/auth/register', authLimiter, floristCtrl.customerRegister)
 router.post('/florist/auth/login', authLimiter, floristCtrl.customerLogin);
 router.post('/florist/auth/logout', floristCtrl.customerLogout);
 router.get('/florist/auth/me', floristCtrl.customerMe);
-router.post('/florist/orders', floristCtrl.placeOrder);
+router.post('/florist/orders', uploadFlorist.single('board_logo'), floristCtrl.placeOrder);
+router.post('/florist/orders/track', authLimiter, floristCtrl.trackGuestOrder);
 router.get('/florist/orders', floristCtrl.listCustomerOrders);
 router.get('/florist/orders/:orderNumber', floristCtrl.getCustomerOrderDetail);
 router.post('/florist/orders/:orderNumber/payment-proof', uploadFlorist.single('proof_image'), floristCtrl.uploadPaymentProof);
 router.get('/florist/media/payment/:id', floristCtrl.streamPaymentMedia);
 router.get('/florist/media/delivery/:id', floristCtrl.streamDeliveryMedia);
+router.get('/florist/media/board-logo/:orderId', floristCtrl.streamBoardLogoMedia);
+router.get('/florist/media/pre-delivery/:orderId', floristCtrl.streamPreDeliveryMedia);
 
 // Public inquiry & serviceac booking/quotation submission
 router.post('/inquiries', inquiryLimiter, validate(inquiryCreateSchema), inquiryCtrl.createPublic);
