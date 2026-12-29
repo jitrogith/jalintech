@@ -198,6 +198,10 @@ async function runBootstrap() {
   await ensureColumnRaw('florist_settings', 'theme_hero_accent', "VARCHAR(20) NULL DEFAULT '#B96F78'");
   await ensureColumnRaw('florist_settings', 'trust_items_json', 'TEXT NULL');
   await ensureColumnRaw('florist_settings', 'hero_image', 'VARCHAR(300) NULL');
+  await ensureColumnRaw('florist_custom_menus', 'show_cta', 'TINYINT(1) NOT NULL DEFAULT 1');
+  await ensureColumnRaw('florist_custom_menus', 'cta_label_id', "VARCHAR(80) NULL DEFAULT 'Lihat Katalog'");
+  await ensureColumnRaw('florist_custom_menus', 'cta_label_en', "VARCHAR(80) NULL DEFAULT 'Browse Catalog'");
+  await ensureColumnRaw('florist_custom_menus', 'cta_target', "VARCHAR(120) NULL DEFAULT 'shop'");
   await ensureColumnRaw('florist_testimonials', 'occasion_en', 'VARCHAR(80) NULL');
   await ensureColumnRaw('florist_testimonials', 'quote_en', 'TEXT NULL');
   await ensureColumnRaw('florist_categories', 'name_id', 'VARCHAR(120) NULL');
@@ -581,9 +585,20 @@ async function runBootstrap() {
         sRow?.about_body ||
         'Bloom & Co. is an independent single-store florist studio dedicated to turning milestones into lasting floral memories. Every bouquet is arranged fresh each morning, paid easily via QRIS, and photographed upon delivery.',
       image_url: sRow?.about_image || '/assets/ecomflorist1/prod-white-lilies.jpg',
+      show_cta: true,
+      cta_label_id: 'Lihat Katalog',
+      cta_label_en: 'Browse Catalog',
+      cta_target: 'shop',
       sort_order: 1,
       is_system: true,
       is_active: true,
+    });
+  } else if (!existingAboutMenu.cta_label_id) {
+    await existingAboutMenu.update({
+      show_cta: true,
+      cta_label_id: 'Lihat Katalog',
+      cta_label_en: 'Browse Catalog',
+      cta_target: 'shop',
     });
   }
 

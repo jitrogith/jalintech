@@ -1200,6 +1200,10 @@ async function adminCreateCustomMenu(req, res, next) {
       body_id: String(req.body.body_id || '').trim(),
       body_en: String(req.body.body_en || '').trim(),
       image_url: req.file ? `/uploads/florist/${req.file.filename}` : '/assets/ecomflorist1/prod-white-lilies.jpg',
+      show_cta: req.body.show_cta !== 'false' && req.body.show_cta !== false && req.body.show_cta !== '0',
+      cta_label_id: String(req.body.cta_label_id || 'Lihat Katalog').trim(),
+      cta_label_en: String(req.body.cta_label_en || 'Browse Catalog').trim(),
+      cta_target: String(req.body.cta_target || 'shop').trim(),
       sort_order: Number(req.body.sort_order || 10),
       is_system: false,
       is_active: req.body.is_active !== 'false' && req.body.is_active !== false && req.body.is_active !== '0',
@@ -1215,8 +1219,11 @@ async function adminUpdateCustomMenu(req, res, next) {
     const row = await FloristCustomMenu.findByPk(req.params.id);
     if (!row) return res.status(404).json({ success: false, message: 'Menu tidak ditemukan.' });
     const patch = {};
-    for (const f of ['menu_label_id', 'menu_label_en', 'kicker_id', 'kicker_en', 'title_id', 'title_en', 'body_id', 'body_en']) {
+    for (const f of ['menu_label_id', 'menu_label_en', 'kicker_id', 'kicker_en', 'title_id', 'title_en', 'body_id', 'body_en', 'cta_label_id', 'cta_label_en', 'cta_target']) {
       if (req.body[f] !== undefined) patch[f] = String(req.body[f]).trim();
+    }
+    if (req.body.show_cta !== undefined) {
+      patch.show_cta = req.body.show_cta !== 'false' && req.body.show_cta !== false && req.body.show_cta !== '0';
     }
     if (req.body.sort_order !== undefined) patch.sort_order = Number(req.body.sort_order || 0);
     if (req.body.is_active !== undefined) {
