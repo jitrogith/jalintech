@@ -28,6 +28,7 @@ const settingsCtrl = require('../controllers/settingsController');
 const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
 const showroomCtrl = require('../controllers/showroomController');
 const serviceAcCtrl = require('../controllers/serviceAcController');
+const floristCtrl = require('../controllers/floristController');
 const adminRoutes = require('./adminRoutes');
 
 const router = express.Router();
@@ -35,6 +36,7 @@ const uploadTemplate = createUploadMiddleware('templates');
 const uploadPortfolio = createUploadMiddleware('portfolio');
 const uploadSettings = createUploadMiddleware('settings');
 const uploadClientWebsite = createUploadMiddleware('client-websites');
+const uploadFlorist = createUploadMiddleware('florist');
 
 // Health check
 router.get('/health', async (_req, res) => {
@@ -96,6 +98,22 @@ router.get('/showroom', showroomCtrl.getPublicShowroom);
 router.get('/showroom/:subdomain', showroomCtrl.getPublicShowroom);
 router.get('/serviceac', serviceAcCtrl.getPublicBundle);
 router.get('/serviceac/:subdomain', serviceAcCtrl.getPublicBundle);
+
+// EcomFlorist1 Public Storefront & Customer Auth / Orders
+router.get('/florist/bundle', floristCtrl.getPublicBundle);
+router.get('/florist/products', floristCtrl.listProducts);
+router.get('/florist/products/:slug', floristCtrl.getProductBySlug);
+router.get('/florist/slots', floristCtrl.getAvailableSlots);
+router.post('/florist/auth/register', authLimiter, floristCtrl.customerRegister);
+router.post('/florist/auth/login', authLimiter, floristCtrl.customerLogin);
+router.post('/florist/auth/logout', floristCtrl.customerLogout);
+router.get('/florist/auth/me', floristCtrl.customerMe);
+router.post('/florist/orders', floristCtrl.placeOrder);
+router.get('/florist/orders', floristCtrl.listCustomerOrders);
+router.get('/florist/orders/:orderNumber', floristCtrl.getCustomerOrderDetail);
+router.post('/florist/orders/:orderNumber/payment-proof', uploadFlorist.single('proof_image'), floristCtrl.uploadPaymentProof);
+router.get('/florist/media/payment/:id', floristCtrl.streamPaymentMedia);
+router.get('/florist/media/delivery/:id', floristCtrl.streamDeliveryMedia);
 
 // Public inquiry & serviceac booking/quotation submission
 router.post('/inquiries', inquiryLimiter, validate(inquiryCreateSchema), inquiryCtrl.createPublic);

@@ -24,6 +24,7 @@ const settingsCtrl = require('../controllers/settingsController');
 const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
 const showroomCtrl = require('../controllers/showroomController');
 const serviceAcCtrl = require('../controllers/serviceAcController');
+const floristCtrl = require('../controllers/floristController');
 
 const router = express.Router();
 
@@ -33,6 +34,7 @@ const uploadSettings = createUploadMiddleware('settings');
 const uploadClientWebsite = createUploadMiddleware('client-websites');
 const uploadShowroom = createUploadMiddleware('showroom');
 const uploadServiceAc = createUploadMiddleware('serviceac');
+const uploadFlorist = createUploadMiddleware('florist');
 
 router.use(authenticate);
 router.use(authorize(['super_admin', 'admin', 'editor']));
@@ -177,5 +179,37 @@ router.get('/serviceac/requests', serviceAcCtrl.listRequestsAdmin);
 router.get('/serviceac/requests/export', serviceAcCtrl.exportRequestsCsv);
 router.put('/serviceac/requests/:id', serviceAcCtrl.updateRequestAdmin);
 router.delete('/serviceac/requests/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteRequestAdmin);
+
+// EcomFlorist1 Owner Admin Management
+router.get('/florist/overview', floristCtrl.adminOverview);
+router.get('/florist/settings', floristCtrl.adminGetSettings);
+router.put(
+  '/florist/settings',
+  uploadFlorist.fields([
+    { name: 'store_logo', maxCount: 1 },
+    { name: 'qris_image', maxCount: 1 },
+  ]),
+  floristCtrl.adminUpdateSettings
+);
+router.get('/florist/products', floristCtrl.adminListProducts);
+router.post('/florist/products', uploadFlorist.array('images', 6), floristCtrl.adminCreateProduct);
+router.put('/florist/products/:id', uploadFlorist.array('images', 6), floristCtrl.adminUpdateProduct);
+router.delete('/florist/products/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteProduct);
+router.get('/florist/categories', floristCtrl.adminListCategories);
+router.post('/florist/categories', uploadFlorist.single('image'), floristCtrl.adminCreateCategory);
+router.delete('/florist/categories/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteCategory);
+router.get('/florist/orders', floristCtrl.adminListOrders);
+router.post('/florist/orders/:id/verify-payment', floristCtrl.adminVerifyPayment);
+router.post('/florist/orders/:id/reject-payment', floristCtrl.adminRejectPayment);
+router.put('/florist/orders/:id/status', floristCtrl.adminUpdateOrderStatus);
+router.post('/florist/deliveries/:id/complete', uploadFlorist.single('delivery_photo'), floristCtrl.adminCompleteDelivery);
+router.get('/florist/customers', floristCtrl.adminListCustomers);
+router.get('/florist/calendar', floristCtrl.adminCalendar);
+router.post('/florist/slots', floristCtrl.adminSaveSlot);
+router.put('/florist/slots/:id', floristCtrl.adminSaveSlot);
+router.post('/florist/blocked-dates', floristCtrl.adminBlockDate);
+router.delete('/florist/blocked-dates/:id', floristCtrl.adminUnblockDate);
+router.get('/florist/reports', floristCtrl.adminReports);
+router.get('/florist/reports/export', floristCtrl.adminExportCsv);
 
 module.exports = router;

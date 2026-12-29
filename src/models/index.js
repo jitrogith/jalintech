@@ -23,6 +23,7 @@ const ServiceAcTestimonial = require('./ServiceAcTestimonial')(sequelize);
 const ServiceAcCustomer = require('./ServiceAcCustomer')(sequelize);
 const ServiceAcRequest = require('./ServiceAcRequest')(sequelize);
 const ServiceAcConversionEvent = require('./ServiceAcConversionEvent')(sequelize);
+const floristModels = require('./FloristModels')(sequelize);
 
 // Associations
 Category.hasMany(Template, { foreignKey: 'category_id', as: 'templates' });
@@ -109,4 +110,5 @@ module.exports = {
   ServiceAcCustomer,
   ServiceAcRequest,
   ServiceAcConversionEvent,
+  ...floristModels,
 };

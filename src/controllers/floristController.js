@@ -1,0 +1,1119 @@
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { Op } = require('sequelize');
+const env = require('../config/env');
+const {
+  sequelize,
+  FloristSetting,
+  FloristCategory,
+  FloristProduct,
+  FloristCustomer,
+  FloristDeliverySlot,
+  FloristBlockedDate,
+  FloristOrder,
+  FloristOrderItem,
+  FloristPayment,
+  FloristDeliveryProof,
+  FloristStatusHistory,
+  FloristTestimonial,
+} = require('../models');
+
+const CUST_COOKIE = 'flr_cust_token';
+const DEVICE_COOKIE = 'flr_device_token';
+const PRIVATE_PAYMENT_DIR = path.resolve(__dirname, '../../private_uploads/florist/payments');
+const PRIVATE_DELIVERY_DIR = path.resolve(__dirname, '../../private_uploads/florist/deliveries');
+fs.mkdirSync(PRIVATE_PAYMENT_DIR, { recursive: true });
+fs.mkdirSync(PRIVATE_DELIVERY_DIR, { recursive: true });
+
+function normalizePhone(phone = '') {
+  const digits = String(phone).replace(/\D+/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return '62' + digits.slice(1);
+  if (digits.startsWith('8')) return '62' + digits;
+  return digits;
+}
+
+function slugify(text = '') {
+  return (
+    String(text)
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || `item-${Date.now()}`
+  );
+}
+
+function getCustomerFromReq(req) {
+  const token = req.cookies?.[CUST_COOKIE];
+  if (!token) return null;
+  try {
+    const payload = jwt.verify(token, env.jwtSecret);
+    if (payload?.role !== 'florist_customer') return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function setCustomerCookies(res, customer, deviceToken) {
+  const token = jwt.sign(
+    { id: customer.id, name: customer.name, phone: customer.phone, role: 'florist_customer' },
+    env.jwtSecret,
+    { expiresIn: '30d' }
+  );
+  res.cookie(CUST_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.isProd,
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    path: '/',
+  });
+  if (deviceToken) {
+    res.cookie(DEVICE_COOKIE, deviceToken, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: env.isProd,
+      maxAge: 90 * 24 * 60 * 60 * 1000,
+      path: '/',
+    });
+  }
+}
+
+function checkIsAdmin(req) {
+  const authHeader = req.headers.authorization;
+  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  const token = req.cookies?.token || req.cookies?.jt_token || bearer;
+  if (!token) return false;
+  try {
+    const payload = jwt.verify(token, env.jwtSecret);
+    return ['super_admin', 'admin', 'editor'].includes(payload?.role);
+  } catch {
+    return false;
+  }
+}
+
+function parseImages(val) {
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function serializeProduct(p) {
+  const raw = p.toJSON ? p.toJSON() : p;
+  const imgs = parseImages(raw.images_json);
+  return {
+    ...raw,
+    price: Number(raw.price),
+    rating: Number(raw.rating),
+    images: imgs,
+    primary_image: imgs[0] || '/assets/ecomflorist1/prod-blush-roses.jpg',
+    category_name: raw.category?.name || null,
+    category_slug: raw.category?.slug || null,
+    occasion_name: raw.occasion?.name || null,
+    occasion_slug: raw.occasion?.slug || null,
+  };
+}
+
+function generateOrderNumber() {
+  const d = new Date();
+  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const rand = crypto.randomBytes(3).toString('hex').toUpperCase().slice(0, 5);
+  return `FLR-${ymd}-${rand}`;
+}
+
+async function getSettingsRow() {
+  let row = await FloristSetting.findOne();
+  if (!row) {
+    row = await FloristSetting.create({ store_name: 'Bloom & Co.', whatsapp_number: '6281234567890' });
+  }
+  return row;
+}
+
+// ==========================================
+// PUBLIC ENDPOINTS
+// ==========================================
+
+async function getPublicBundle(_req, res, next) {
+  try {
+    const [settings, categories, occasions, bestSellers, featured, testimonials] = await Promise.all([
+      getSettingsRow(),
+      FloristCategory.findAll({ where: { type: 'category', is_active: true }, order: [['sort_order', 'ASC'], ['name', 'ASC']] }),
+      FloristCategory.findAll({ where: { type: 'occasion', is_active: true }, order: [['sort_order', 'ASC'], ['name', 'ASC']] }),
+      FloristProduct.findAll({
+        where: { is_active: true, is_bestseller: true },
+        include: [{ model: FloristCategory, as: 'category' }, { model: FloristCategory, as: 'occasion' }],
+        order: [['id', 'ASC']],
+        limit: 6,
+      }),
+      FloristProduct.findAll({
+        where: { is_active: true, is_featured: true },
+        include: [{ model: FloristCategory, as: 'category' }, { model: FloristCategory, as: 'occasion' }],
+        order: [['id', 'ASC']],
+        limit: 8,
+      }),
+      FloristTestimonial.findAll({ where: { is_active: true }, order: [['id', 'ASC']] }),
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        settings,
+        categories,
+        occasions,
+        bestSellers: bestSellers.map(serializeProduct),
+        featured: featured.map(serializeProduct),
+        testimonials,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function listProducts(req, res, next) {
+  try {
+    const { q, category, occasion, sort = 'featured' } = req.query;
+    const where = { is_active: true };
+    if (q) {
+      where[Op.or] = [
+        { name: { [Op.like]: `%${String(q).trim()}%` } },
+        { description: { [Op.like]: `%${String(q).trim()}%` } },
+      ];
+    }
+
+    const catInclude = { model: FloristCategory, as: 'category' };
+    if (category) catInclude.where = { slug: String(category) };
+    const occInclude = { model: FloristCategory, as: 'occasion' };
+    if (occasion) occInclude.where = { slug: String(occasion) };
+
+    let order = [['is_bestseller', 'DESC'], ['is_featured', 'DESC'], ['id', 'ASC']];
+    if (sort === 'price_asc') order = [['price', 'ASC']];
+    if (sort === 'price_desc') order = [['price', 'DESC']];
+    if (sort === 'newest') order = [['created_at', 'DESC']];
+
+    const rows = await FloristProduct.findAll({
+      where,
+      include: [catInclude, occInclude],
+      order,
+    });
+
+    res.json({ success: true, data: rows.map(serializeProduct) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getProductBySlug(req, res, next) {
+  try {
+    const product = await FloristProduct.findOne({
+      where: { slug: req.params.slug, is_active: true },
+      include: [{ model: FloristCategory, as: 'category' }, { model: FloristCategory, as: 'occasion' }],
+    });
+    if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
+
+    const related = await FloristProduct.findAll({
+      where: { is_active: true, category_id: product.category_id, id: { [Op.ne]: product.id } },
+      include: [{ model: FloristCategory, as: 'category' }],
+      limit: 4,
+    });
+    res.json({ success: true, data: { product: serializeProduct(product), related: related.map(serializeProduct) } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getAvailableSlots(req, res, next) {
+  try {
+    const date = String(req.query.date || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ success: false, message: 'Invalid date format (YYYY-MM-DD).' });
+    }
+    const settings = await getSettingsRow();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const minD = new Date(today.getTime() + (settings.min_lead_days || 0) * 86400000);
+    const maxD = new Date(today.getTime() + (settings.max_advance_days || 60) * 86400000);
+    const minIso = minD.toISOString().slice(0, 10);
+    const maxIso = maxD.toISOString().slice(0, 10);
+
+    if (date < minIso) {
+      return res.json({ success: true, data: { date, is_blocked: true, reason: `Earliest available date is ${minIso}`, slots: [] } });
+    }
+    if (date > maxIso) {
+      return res.json({ success: true, data: { date, is_blocked: true, reason: `Bookings open up to ${settings.max_advance_days} days ahead`, slots: [] } });
+    }
+
+    const blocked = await FloristBlockedDate.findOne({ where: { blocked_date: date } });
+    if (blocked) {
+      return res.json({ success: true, data: { date, is_blocked: true, reason: blocked.reason || 'Store holiday', slots: [] } });
+    }
+
+    const slots = await FloristDeliverySlot.findAll({ where: { is_active: true }, order: [['start_time', 'ASC']] });
+    const nowIso = new Date().toISOString().slice(0, 10);
+    const nowHM = new Date().toTimeString().slice(0, 5);
+
+    const out = [];
+    for (const s of slots) {
+      const booked = await FloristOrder.count({
+        where: {
+          delivery_date: date,
+          delivery_slot_id: s.id,
+          order_status: { [Op.ne]: 'CANCELLED' },
+        },
+      });
+      const remaining = Math.max(0, s.max_capacity - booked);
+      const isPast = date === nowIso && s.start_time <= nowHM;
+      out.push({
+        id: s.id,
+        slot_label: s.slot_label,
+        start_time: s.start_time,
+        end_time: s.end_time,
+        max_capacity: s.max_capacity,
+        booked,
+        remaining,
+        is_past: isPast,
+        available: remaining > 0 && !isPast,
+      });
+    }
+    res.json({ success: true, data: { date, is_blocked: false, reason: null, slots: out } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Customer Auth (MVP phone-only with privacy protection)
+async function customerRegister(req, res, next) {
+  try {
+    const name = String(req.body.name || '').trim();
+    const phone = normalizePhone(req.body.phone || '');
+    if (name.length < 2) return res.status(400).json({ success: false, message: 'Please enter your full name.' });
+    if (phone.length < 9 || phone.length > 16) return res.status(400).json({ success: false, message: 'Please enter a valid mobile phone number.' });
+
+    const existing = await FloristCustomer.findOne({ where: { phone } });
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: 'This phone number is already registered. Please sign in instead.',
+      });
+    }
+
+    const deviceToken = crypto.randomBytes(24).toString('hex');
+    const hash = await bcrypt.hash(deviceToken, 10);
+    const customer = await FloristCustomer.create({
+      name,
+      phone,
+      device_token_hash: hash,
+      phone_verified_at: null, // Explicitly unverified until OTP is configured
+      is_active: true,
+    });
+
+    setCustomerCookies(res, customer, deviceToken);
+    res.status(201).json({
+      success: true,
+      data: { id: customer.id, name: customer.name, phone: customer.phone, phone_verified_at: null },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function customerLogin(req, res, next) {
+  try {
+    const phone = normalizePhone(req.body.phone || '');
+    const orderNumber = String(req.body.order_number || '').trim().toUpperCase();
+    if (phone.length < 9 || phone.length > 16) return res.status(400).json({ success: false, message: 'Please enter a valid mobile phone number.' });
+
+    const customer = await FloristCustomer.findOne({ where: { phone } });
+    if (!customer) {
+      return res.status(404).json({ success: false, message: 'Phone number not registered yet. Please create an account.' });
+    }
+
+    const cookieToken = req.cookies?.[DEVICE_COOKIE] || '';
+    const deviceMatch = cookieToken && customer.device_token_hash ? await bcrypt.compare(cookieToken, customer.device_token_hash) : false;
+    const orderCount = await FloristOrder.count({ where: { customer_id: customer.id } });
+
+    let orderMatch = false;
+    if (orderNumber) {
+      orderMatch = (await FloristOrder.count({ where: { customer_id: customer.id, order_number: orderNumber } })) > 0;
+    }
+
+    if (!deviceMatch && !orderMatch && orderCount > 0) {
+      return res.status(403).json({
+        success: false,
+        needs_verify: true,
+        message: 'For your privacy on a new browser/device, please also enter one of your previous Order Numbers (e.g. FLR-...).',
+      });
+    }
+
+    let nextToken = null;
+    if (!deviceMatch) {
+      nextToken = crypto.randomBytes(24).toString('hex');
+      customer.device_token_hash = await bcrypt.hash(nextToken, 10);
+      await customer.save();
+    }
+
+    setCustomerCookies(res, customer, nextToken);
+    res.json({
+      success: true,
+      data: { id: customer.id, name: customer.name, phone: customer.phone, phone_verified_at: customer.phone_verified_at },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+function customerLogout(_req, res) {
+  res.clearCookie(CUST_COOKIE, { path: '/' });
+  res.json({ success: true });
+}
+
+async function customerMe(req, res) {
+  const payload = getCustomerFromReq(req);
+  if (!payload) return res.json({ success: true, data: null });
+  const customer = await FloristCustomer.findByPk(payload.id, {
+    attributes: ['id', 'name', 'phone', 'phone_verified_at', 'created_at'],
+  });
+  res.json({ success: true, data: customer || null });
+}
+
+async function placeOrder(req, res, next) {
+  const cust = getCustomerFromReq(req);
+  if (!cust) return res.status(401).json({ success: false, message: 'Please log in or register first.' });
+
+  const {
+    items,
+    recipient_name,
+    recipient_phone,
+    delivery_address,
+    delivery_date,
+    delivery_slot_id,
+    gift_message = '',
+    special_instructions = '',
+    idempotency_key,
+  } = req.body;
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ success: false, message: 'Your cart is empty.' });
+  }
+  if (!recipient_name || !recipient_phone || !delivery_address || !delivery_date || !delivery_slot_id) {
+    return res.status(400).json({ success: false, message: 'Please complete all required delivery fields.' });
+  }
+
+  if (idempotency_key) {
+    const dup = await FloristOrder.findOne({ where: { idempotency_key: String(idempotency_key), customer_id: cust.id } });
+    if (dup) return res.json({ success: true, data: dup });
+  }
+
+  const settings = await getSettingsRow();
+  const t = await sequelize.transaction();
+  try {
+    const blocked = await FloristBlockedDate.findOne({ where: { blocked_date: delivery_date }, transaction: t });
+    if (blocked) {
+      throw Object.assign(new Error(`Unavailable date: ${blocked.reason || 'Store holiday'}`), { status: 400 });
+    }
+
+    const slot = await FloristDeliverySlot.findOne({
+      where: { id: Number(delivery_slot_id), is_active: true },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+    if (!slot) throw Object.assign(new Error('Selected time slot is unavailable.'), { status: 400 });
+
+    const booked = await FloristOrder.count({
+      where: { delivery_date, delivery_slot_id: slot.id, order_status: { [Op.ne]: 'CANCELLED' } },
+      transaction: t,
+    });
+    if (booked >= slot.max_capacity) {
+      throw Object.assign(new Error('Selected time slot is fully booked. Please pick another slot.'), { status: 400 });
+    }
+
+    let subtotal = 0;
+    const lineItems = [];
+    for (const entry of items) {
+      const qty = Math.max(1, Math.min(50, parseInt(entry.quantity, 10) || 1));
+      const product = await FloristProduct.findOne({
+        where: { id: Number(entry.product_id), is_active: true },
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+      if (!product || !product.is_available) {
+        throw Object.assign(new Error('One of your selected items is unavailable.'), { status: 400 });
+      }
+      if (product.stock < qty) {
+        throw Object.assign(new Error(`Insufficient stock for ${product.name}.`), { status: 400 });
+      }
+      const unitPrice = Number(product.price);
+      const lineTotal = unitPrice * qty;
+      subtotal += lineTotal;
+      const imgs = parseImages(product.images_json);
+      lineItems.push({
+        product_id: product.id,
+        product_name: product.name,
+        product_image: imgs[0] || '/assets/ecomflorist1/prod-blush-roses.jpg',
+        unit_price: unitPrice,
+        quantity: qty,
+        line_total: lineTotal,
+      });
+      product.stock -= qty;
+      await product.save({ transaction: t });
+    }
+
+    const freeMin = Number(settings.free_delivery_min || 0);
+    const baseFee = Number(settings.delivery_fee || 0);
+    const deliveryFee = freeMin > 0 && subtotal >= freeMin ? 0 : baseFee;
+    const totalAmount = subtotal + deliveryFee;
+
+    let orderNumber = generateOrderNumber();
+    while (await FloristOrder.count({ where: { order_number: orderNumber }, transaction: t })) {
+      orderNumber = generateOrderNumber();
+    }
+
+    const order = await FloristOrder.create(
+      {
+        order_number: orderNumber,
+        customer_id: cust.id,
+        delivery_slot_id: slot.id,
+        recipient_name: String(recipient_name).trim(),
+        recipient_phone: normalizePhone(recipient_phone),
+        delivery_address: String(delivery_address).trim(),
+        delivery_date,
+        delivery_time: slot.slot_label,
+        gift_message: String(gift_message || '').trim(),
+        special_instructions: String(special_instructions || '').trim(),
+        subtotal,
+        delivery_fee: deliveryFee,
+        total_amount: totalAmount,
+        payment_status: 'UNPAID',
+        order_status: 'WAITING FOR PAYMENT',
+        idempotency_key: idempotency_key ? String(idempotency_key) : null,
+      },
+      { transaction: t }
+    );
+
+    for (const li of lineItems) {
+      await FloristOrderItem.create({ ...li, order_id: order.id }, { transaction: t });
+    }
+
+    await FloristStatusHistory.create(
+      {
+        order_id: order.id,
+        status: 'WAITING FOR PAYMENT',
+        notes: 'Order created. Waiting for QRIS payment and proof upload.',
+        actor_label: cust.name,
+      },
+      { transaction: t }
+    );
+
+    await t.commit();
+    res.status(201).json({ success: true, data: order });
+  } catch (err) {
+    await t.rollback();
+    next(err);
+  }
+}
+
+async function listCustomerOrders(req, res, next) {
+  try {
+    const cust = getCustomerFromReq(req);
+    if (!cust) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    const orders = await FloristOrder.findAll({
+      where: { customer_id: cust.id },
+      include: [
+        { model: FloristOrderItem, as: 'items' },
+        { model: FloristDeliveryProof, as: 'delivery_proofs' },
+      ],
+      order: [['created_at', 'DESC']],
+    });
+    res.json({ success: true, data: orders });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getCustomerOrderDetail(req, res, next) {
+  try {
+    const cust = getCustomerFromReq(req);
+    if (!cust) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    const order = await FloristOrder.findOne({
+      where: { order_number: req.params.orderNumber, customer_id: cust.id },
+      include: [
+        { model: FloristCustomer, as: 'customer', attributes: ['id', 'name', 'phone', 'phone_verified_at'] },
+        { model: FloristOrderItem, as: 'items' },
+        { model: FloristPayment, as: 'payments' },
+        { model: FloristDeliveryProof, as: 'delivery_proofs' },
+        { model: FloristStatusHistory, as: 'history' },
+      ],
+      order: [
+        [{ model: FloristPayment, as: 'payments' }, 'id', 'DESC'],
+        [{ model: FloristDeliveryProof, as: 'delivery_proofs' }, 'id', 'DESC'],
+        [{ model: FloristStatusHistory, as: 'history' }, 'id', 'ASC'],
+      ],
+    });
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    res.json({ success: true, data: order });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function uploadPaymentProof(req, res, next) {
+  try {
+    const cust = getCustomerFromReq(req);
+    if (!cust) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    const order = await FloristOrder.findOne({ where: { order_number: req.params.orderNumber, customer_id: cust.id } });
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    if (order.payment_status === 'CONFIRMED' || order.order_status === 'CANCELLED') {
+      return res.status(400).json({ success: false, message: 'Cannot upload proof for this order status.' });
+    }
+    if (!req.file) return res.status(400).json({ success: false, message: 'Please attach a JPG/PNG/WEBP receipt image.' });
+
+    const safeExt = path.extname(req.file.originalname || '').toLowerCase().replace(/[^a-z.]/g, '') || '.png';
+    const destName = `pay_${order.order_number}_${crypto.randomBytes(6).toString('hex')}${safeExt}`;
+    fs.renameSync(req.file.path, path.join(PRIVATE_PAYMENT_DIR, destName));
+
+    await FloristPayment.create({
+      order_id: order.id,
+      payment_method: 'QRIS',
+      amount: order.total_amount,
+      proof_image: destName,
+      verification_status: 'PENDING',
+    });
+
+    // NEVER auto-approve payment! Owner must verify manually.
+    await order.update({
+      payment_status: 'WAITING_VERIFICATION',
+      order_status: 'WAITING FOR PAYMENT VERIFICATION',
+    });
+
+    await FloristStatusHistory.create({
+      order_id: order.id,
+      status: 'WAITING FOR PAYMENT VERIFICATION',
+      notes: 'Customer uploaded QRIS payment proof. Pending manual verification by owner.',
+      actor_label: cust.name,
+    });
+
+    res.json({ success: true, message: 'Payment proof uploaded! Pending manual verification.' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function streamPaymentMedia(req, res, next) {
+  try {
+    const payment = await FloristPayment.findByPk(req.params.id, { include: [{ model: FloristOrder, as: 'order' }] });
+    if (!payment || !payment.proof_image) return res.status(404).end();
+
+    const isAdmin = checkIsAdmin(req);
+    const cust = getCustomerFromReq(req);
+    const isOwnerCustomer = cust && payment.order && Number(cust.id) === Number(payment.order.customer_id);
+    if (!isAdmin && !isOwnerCustomer) return res.status(404).end();
+
+    const full = path.join(PRIVATE_PAYMENT_DIR, path.basename(payment.proof_image));
+    if (!fs.existsSync(full)) return res.status(404).end();
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.sendFile(full);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function streamDeliveryMedia(req, res, next) {
+  try {
+    const proof = await FloristDeliveryProof.findByPk(req.params.id, { include: [{ model: FloristOrder, as: 'order' }] });
+    if (!proof || !proof.photo_path) return res.status(404).end();
+
+    const isAdmin = checkIsAdmin(req);
+    const cust = getCustomerFromReq(req);
+    const isOwnerCustomer = cust && proof.order && Number(cust.id) === Number(proof.order.customer_id);
+    if (!isAdmin && !isOwnerCustomer) return res.status(404).end();
+
+    const full = path.join(PRIVATE_DELIVERY_DIR, path.basename(proof.photo_path));
+    if (!fs.existsSync(full)) return res.status(404).end();
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.sendFile(full);
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ==========================================
+// OWNER ADMIN ENDPOINTS
+// ==========================================
+
+async function adminOverview(_req, res, next) {
+  try {
+    const [totalOrders, awaitingVerify, processing, onDelivery, completed, totalCustomers, confirmedRow, upcoming] = await Promise.all([
+      FloristOrder.count(),
+      FloristOrder.count({ where: { order_status: 'WAITING FOR PAYMENT VERIFICATION' } }),
+      FloristOrder.count({ where: { order_status: 'PROCESSING' } }),
+      FloristOrder.count({ where: { order_status: 'ON DELIVERY' } }),
+      FloristOrder.count({ where: { order_status: 'COMPLETED' } }),
+      FloristCustomer.count(),
+      FloristOrder.sum('total_amount', { where: { payment_status: 'CONFIRMED' } }),
+      FloristOrder.findAll({
+        where: { delivery_date: { [Op.gte]: new Date().toISOString().slice(0, 10) }, order_status: { [Op.notIn]: ['COMPLETED', 'CANCELLED'] } },
+        include: [{ model: FloristCustomer, as: 'customer', attributes: ['name', 'phone'] }],
+        order: [['delivery_date', 'ASC']],
+        limit: 8,
+      }),
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        stats: { totalOrders, awaitingVerify, processing, onDelivery, completed, totalCustomers, totalSales: Number(confirmedRow || 0) },
+        upcoming,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminGetSettings(_req, res, next) {
+  try {
+    res.json({ success: true, data: await getSettingsRow() });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminUpdateSettings(req, res, next) {
+  try {
+    const row = await getSettingsRow();
+    const fields = [
+      'store_name', 'store_tagline', 'store_address', 'store_phone', 'whatsapp_number',
+      'store_email', 'store_hours', 'currency_symbol', 'announcement_text',
+      'hero_badge', 'hero_title', 'hero_title_accent', 'hero_subtitle',
+      'qris_account_name', 'payment_instructions', 'delivery_fee', 'free_delivery_min',
+      'min_lead_days', 'max_advance_days', 'instagram_url', 'tiktok_url', 'facebook_url',
+      'ga_measurement_id', 'gsc_verification', 'seo_description',
+    ];
+    const patch = {};
+    for (const f of fields) {
+      if (req.body[f] !== undefined) {
+        patch[f] = f === 'whatsapp_number' || f === 'store_phone' ? normalizePhone(req.body[f]) : req.body[f];
+      }
+    }
+    if (req.files?.qris_image?.[0]) {
+      patch.qris_image = `/uploads/florist/${req.files.qris_image[0].filename}`;
+    }
+    if (req.files?.store_logo?.[0]) {
+      patch.store_logo = `/uploads/florist/${req.files.store_logo[0].filename}`;
+    }
+    await row.update(patch);
+    res.json({ success: true, data: row });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminListProducts(_req, res, next) {
+  try {
+    const rows = await FloristProduct.findAll({
+      include: [{ model: FloristCategory, as: 'category' }, { model: FloristCategory, as: 'occasion' }],
+      order: [['id', 'DESC']],
+    });
+    res.json({ success: true, data: rows.map(serializeProduct) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminCreateProduct(req, res, next) {
+  try {
+    const name = String(req.body.name || '').trim();
+    if (!name) return res.status(400).json({ success: false, message: 'Product name required.' });
+    let slug = slugify(name);
+    if (await FloristProduct.count({ where: { slug } })) slug = `${slug}-${Date.now()}`;
+
+    const uploaded = (req.files || []).map((f) => `/uploads/florist/${f.filename}`);
+    const row = await FloristProduct.create({
+      category_id: Number(req.body.category_id),
+      occasion_id: req.body.occasion_id ? Number(req.body.occasion_id) : null,
+      name,
+      slug,
+      description: req.body.description || '',
+      price: Number(req.body.price || 0),
+      stock: Number(req.body.stock || 0),
+      images_json: uploaded.length > 0 ? uploaded : ['/assets/ecomflorist1/prod-blush-roses.jpg'],
+      is_available: req.body.is_available === 'true' || req.body.is_available === true || req.body.is_available === '1',
+      is_featured: req.body.is_featured === 'true' || req.body.is_featured === true || req.body.is_featured === '1',
+      is_bestseller: req.body.is_bestseller === 'true' || req.body.is_bestseller === true || req.body.is_bestseller === '1',
+      is_active: req.body.is_active === undefined ? true : req.body.is_active === 'true' || req.body.is_active === true || req.body.is_active === '1',
+    });
+    res.status(201).json({ success: true, data: serializeProduct(row) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminUpdateProduct(req, res, next) {
+  try {
+    const row = await FloristProduct.findByPk(req.params.id);
+    if (!row) return res.status(404).json({ success: false, message: 'Product not found' });
+
+    const existingImgs = req.body.existing_images ? parseImages(req.body.existing_images) : parseImages(row.images_json);
+    const uploaded = (req.files || []).map((f) => `/uploads/florist/${f.filename}`);
+    const nextImgs = [...existingImgs, ...uploaded];
+
+    await row.update({
+      category_id: req.body.category_id ? Number(req.body.category_id) : row.category_id,
+      occasion_id: req.body.occasion_id === '' ? null : (req.body.occasion_id ? Number(req.body.occasion_id) : row.occasion_id),
+      name: req.body.name !== undefined ? String(req.body.name).trim() : row.name,
+      description: req.body.description !== undefined ? req.body.description : row.description,
+      price: req.body.price !== undefined ? Number(req.body.price) : row.price,
+      stock: req.body.stock !== undefined ? Number(req.body.stock) : row.stock,
+      images_json: nextImgs,
+      is_available: req.body.is_available !== undefined ? (req.body.is_available === 'true' || req.body.is_available === true || req.body.is_available === '1') : row.is_available,
+      is_featured: req.body.is_featured !== undefined ? (req.body.is_featured === 'true' || req.body.is_featured === true || req.body.is_featured === '1') : row.is_featured,
+      is_bestseller: req.body.is_bestseller !== undefined ? (req.body.is_bestseller === 'true' || req.body.is_bestseller === true || req.body.is_bestseller === '1') : row.is_bestseller,
+      is_active: req.body.is_active !== undefined ? (req.body.is_active === 'true' || req.body.is_active === true || req.body.is_active === '1') : row.is_active,
+    });
+    res.json({ success: true, data: serializeProduct(row) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminDeleteProduct(req, res, next) {
+  try {
+    await FloristProduct.destroy({ where: { id: req.params.id } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminListCategories(_req, res, next) {
+  try {
+    const rows = await FloristCategory.findAll({ order: [['type', 'ASC'], ['sort_order', 'ASC']] });
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminCreateCategory(req, res, next) {
+  try {
+    const name = String(req.body.name || '').trim();
+    let slug = slugify(name);
+    if (await FloristCategory.count({ where: { slug } })) slug = `${slug}-${Date.now()}`;
+    const row = await FloristCategory.create({
+      name,
+      slug,
+      type: req.body.type === 'occasion' ? 'occasion' : 'category',
+      description: req.body.description || '',
+      sort_order: Number(req.body.sort_order || 0),
+      is_active: req.body.is_active !== 'false' && req.body.is_active !== false,
+      image_url: req.file ? `/uploads/florist/${req.file.filename}` : '/assets/ecomflorist1/prod-blush-roses.jpg',
+    });
+    res.status(201).json({ success: true, data: row });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminDeleteCategory(req, res, next) {
+  try {
+    const used = await FloristProduct.count({ where: { category_id: req.params.id } });
+    if (used > 0) return res.status(400).json({ success: false, message: 'Cannot delete a category that has products.' });
+    await FloristCategory.destroy({ where: { id: req.params.id } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminListOrders(req, res, next) {
+  try {
+    const { q, payment_status, order_status, delivery_date } = req.query;
+    const where = {};
+    if (payment_status) where.payment_status = payment_status;
+    if (order_status) where.order_status = order_status;
+    if (delivery_date) where.delivery_date = delivery_date;
+    if (q) {
+      where[Op.or] = [
+        { order_number: { [Op.like]: `%${q}%` } },
+        { recipient_name: { [Op.like]: `%${q}%` } },
+      ];
+    }
+    const orders = await FloristOrder.findAll({
+      where,
+      include: [
+        { model: FloristCustomer, as: 'customer', attributes: ['id', 'name', 'phone'] },
+        { model: FloristOrderItem, as: 'items' },
+        { model: FloristPayment, as: 'payments' },
+        { model: FloristDeliveryProof, as: 'delivery_proofs' },
+        { model: FloristStatusHistory, as: 'history' },
+      ],
+      order: [
+        ['created_at', 'DESC'],
+        [{ model: FloristPayment, as: 'payments' }, 'id', 'DESC'],
+        [{ model: FloristDeliveryProof, as: 'delivery_proofs' }, 'id', 'DESC'],
+        [{ model: FloristStatusHistory, as: 'history' }, 'id', 'ASC'],
+      ],
+    });
+    res.json({ success: true, data: orders });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminVerifyPayment(req, res, next) {
+  try {
+    const order = await FloristOrder.findByPk(req.params.id, { include: [{ model: FloristPayment, as: 'payments' }] });
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    const latest = order.payments?.sort((a, b) => b.id - a.id)[0];
+    if (latest) {
+      await latest.update({ verification_status: 'APPROVED', rejection_reason: null, verified_by: req.user?.id || null, verified_at: new Date() });
+    }
+    await order.update({ payment_status: 'CONFIRMED', order_status: 'PAYMENT CONFIRMED' });
+    await FloristStatusHistory.create({ order_id: order.id, status: 'PAYMENT CONFIRMED', notes: 'Payment manually verified by owner.', actor_label: req.user?.name || 'Owner' });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminRejectPayment(req, res, next) {
+  try {
+    const order = await FloristOrder.findByPk(req.params.id, { include: [{ model: FloristPayment, as: 'payments' }] });
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    const reason = String(req.body.reason || 'Payment proof could not be verified.').trim();
+    const latest = order.payments?.sort((a, b) => b.id - a.id)[0];
+    if (latest) {
+      await latest.update({ verification_status: 'REJECTED', rejection_reason: reason, verified_by: req.user?.id || null, verified_at: new Date() });
+    }
+    await order.update({ payment_status: 'REJECTED', order_status: 'PAYMENT REJECTED' });
+    await FloristStatusHistory.create({ order_id: order.id, status: 'PAYMENT REJECTED', notes: reason, actor_label: req.user?.name || 'Owner' });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminUpdateOrderStatus(req, res, next) {
+  try {
+    const order = await FloristOrder.findByPk(req.params.id);
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    const status = String(req.body.order_status || '').trim();
+    const notes = String(req.body.notes || '').trim();
+    await order.update({ order_status: status, owner_notes: req.body.owner_notes !== undefined ? req.body.owner_notes : order.owner_notes });
+    await FloristStatusHistory.create({ order_id: order.id, status, notes: notes || `Status updated to ${status}`, actor_label: req.user?.name || 'Owner' });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminCompleteDelivery(req, res, next) {
+  try {
+    const order = await FloristOrder.findByPk(req.params.id);
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    if (!req.file) return res.status(400).json({ success: false, message: 'Please upload a delivery proof photo.' });
+
+    const safeExt = path.extname(req.file.originalname || '').toLowerCase().replace(/[^a-z.]/g, '') || '.png';
+    const destName = `deliv_${order.order_number}_${crypto.randomBytes(6).toString('hex')}${safeExt}`;
+    fs.renameSync(req.file.path, path.join(PRIVATE_DELIVERY_DIR, destName));
+
+    const notes = String(req.body.notes || 'Delivered safely and photographed by our florist team.').trim();
+    await FloristDeliveryProof.create({ order_id: order.id, photo_path: destName, notes, uploaded_at: new Date() });
+    await order.update({ order_status: 'COMPLETED' });
+    await FloristStatusHistory.create({ order_id: order.id, status: 'COMPLETED', notes, actor_label: req.user?.name || 'Owner' });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminListCustomers(_req, res, next) {
+  try {
+    const rows = await sequelize.query(
+      `SELECT c.id, c.name, c.phone, c.phone_verified_at, c.created_at,
+        COUNT(o.id) AS total_orders,
+        COALESCE(SUM(CASE WHEN o.payment_status = 'CONFIRMED' THEN o.total_amount ELSE 0 END), 0) AS total_purchases
+       FROM florist_customers c
+       LEFT JOIN florist_orders o ON o.customer_id = c.id
+       GROUP BY c.id
+       ORDER BY c.created_at DESC`,
+      { type: sequelize.QueryTypes.SELECT }
+    );
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminCalendar(_req, res, next) {
+  try {
+    const [slots, blockedDates, ordersByDate] = await Promise.all([
+      FloristDeliverySlot.findAll({ order: [['start_time', 'ASC']] }),
+      FloristBlockedDate.findAll({ order: [['blocked_date', 'ASC']] }),
+      sequelize.query(
+        `SELECT delivery_date, COUNT(*) AS cnt FROM florist_orders WHERE order_status <> 'CANCELLED' GROUP BY delivery_date ORDER BY delivery_date ASC`,
+        { type: sequelize.QueryTypes.SELECT }
+      ),
+    ]);
+    res.json({ success: true, data: { slots, blockedDates, ordersByDate } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminSaveSlot(req, res, next) {
+  try {
+    const payload = {
+      slot_label: String(req.body.slot_label || '').trim(),
+      start_time: String(req.body.start_time || '09:00'),
+      end_time: String(req.body.end_time || '12:00'),
+      max_capacity: Math.max(1, Number(req.body.max_capacity || 5)),
+      is_active: req.body.is_active !== false,
+    };
+    const row = req.params.id
+      ? await (await FloristDeliverySlot.findByPk(req.params.id)).update(payload)
+      : await FloristDeliverySlot.create(payload);
+    res.json({ success: true, data: row });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminBlockDate(req, res, next) {
+  try {
+    const d = String(req.body.blocked_date || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return res.status(400).json({ success: false, message: 'Invalid date.' });
+    const [row] = await FloristBlockedDate.findOrCreate({
+      where: { blocked_date: d },
+      defaults: { reason: String(req.body.reason || 'Store holiday').trim() },
+    });
+    res.status(201).json({ success: true, data: row });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminUnblockDate(req, res, next) {
+  try {
+    await FloristBlockedDate.destroy({ where: { id: req.params.id } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminReports(req, res, next) {
+  try {
+    const from = String(req.query.from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
+    const to = String(req.query.to || new Date().toISOString().slice(0, 10));
+
+    const [summaryRows, dailySales, bestSelling, statusSummary] = await Promise.all([
+      sequelize.query(
+        `SELECT COUNT(*) AS total_orders,
+          COALESCE(SUM(CASE WHEN payment_status='CONFIRMED' THEN total_amount ELSE 0 END), 0) AS confirmed_revenue,
+          COALESCE(SUM(CASE WHEN order_status='COMPLETED' THEN 1 ELSE 0 END), 0) AS completed_orders
+         FROM florist_orders WHERE DATE(created_at) BETWEEN :from AND :to`,
+        { replacements: { from, to }, type: sequelize.QueryTypes.SELECT }
+      ),
+      sequelize.query(
+        `SELECT DATE(created_at) AS sale_date, COUNT(*) AS orders_count,
+          COALESCE(SUM(CASE WHEN payment_status='CONFIRMED' THEN total_amount ELSE 0 END), 0) AS revenue
+         FROM florist_orders WHERE DATE(created_at) BETWEEN :from AND :to
+         GROUP BY DATE(created_at) ORDER BY sale_date DESC`,
+        { replacements: { from, to }, type: sequelize.QueryTypes.SELECT }
+      ),
+      sequelize.query(
+        `SELECT oi.product_name, SUM(oi.quantity) AS qty_sold, SUM(oi.line_total) AS revenue
+         FROM florist_order_items oi INNER JOIN florist_orders o ON o.id = oi.order_id
+         WHERE o.payment_status='CONFIRMED' AND DATE(o.created_at) BETWEEN :from AND :to
+         GROUP BY oi.product_name ORDER BY qty_sold DESC LIMIT 10`,
+        { replacements: { from, to }, type: sequelize.QueryTypes.SELECT }
+      ),
+      sequelize.query(
+        `SELECT order_status, COUNT(*) AS cnt FROM florist_orders
+         WHERE DATE(created_at) BETWEEN :from AND :to GROUP BY order_status`,
+        { replacements: { from, to }, type: sequelize.QueryTypes.SELECT }
+      ),
+    ]);
+
+    res.json({ success: true, data: { from, to, summary: summaryRows[0], dailySales, bestSelling, statusSummary } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminExportCsv(req, res, next) {
+  try {
+    const from = String(req.query.from || '2020-01-01');
+    const to = String(req.query.to || new Date().toISOString().slice(0, 10));
+    const rows = await sequelize.query(
+      `SELECT o.order_number, o.created_at, c.name AS customer_name, c.phone AS customer_phone,
+        o.delivery_date, o.delivery_time, o.subtotal, o.delivery_fee, o.total_amount, o.payment_status, o.order_status
+       FROM florist_orders o LEFT JOIN florist_customers c ON c.id = o.customer_id
+       WHERE DATE(o.created_at) BETWEEN :from AND :to ORDER BY o.created_at DESC`,
+      { replacements: { from, to }, type: sequelize.QueryTypes.SELECT }
+    );
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = ['Order Number', 'Order Date', 'Customer', 'Phone', 'Delivery Date', 'Time Slot', 'Subtotal', 'Delivery Fee', 'Total', 'Payment Status', 'Order Status'].join(',');
+    const lines = rows.map((r) => [r.order_number, r.created_at, r.customer_name, r.customer_phone, r.delivery_date, r.delivery_time, r.subtotal, r.delivery_fee, r.total_amount, r.payment_status, r.order_status].map(esc).join(','));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="ecomflorist1-sales-${from}-to-${to}.csv"`);
+    res.send([header, ...lines].join('\n'));
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = {
+  getPublicBundle,
+  listProducts,
+  getProductBySlug,
+  getAvailableSlots,
+  customerRegister,
+  customerLogin,
+  customerLogout,
+  customerMe,
+  placeOrder,
+  listCustomerOrders,
+  getCustomerOrderDetail,
+  uploadPaymentProof,
+  streamPaymentMedia,
+  streamDeliveryMedia,
+  adminOverview,
+  adminGetSettings,
+  adminUpdateSettings,
+  adminListProducts,
+  adminCreateProduct,
+  adminUpdateProduct,
+  adminDeleteProduct,
+  adminListCategories,
+  adminCreateCategory,
+  adminDeleteCategory,
+  adminListOrders,
+  adminVerifyPayment,
+  adminRejectPayment,
+  adminUpdateOrderStatus,
+  adminCompleteDelivery,
+  adminListCustomers,
+  adminCalendar,
+  adminSaveSlot,
+  adminBlockDate,
+  adminUnblockDate,
+  adminReports,
+  adminExportCsv,
+};
