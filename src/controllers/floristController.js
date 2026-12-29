@@ -136,10 +136,31 @@ function generateOrderNumber() {
   return `FLR-${ymd}-${rand}`;
 }
 
-async function getSettingsRow() {
-  let row = await FloristSetting.findOne();
+const VALID_SITE_SLUGS = new Set([
+  'ecomflorist1',
+  'ecomflorist2',
+  'ecomflorist3',
+  'ecomflorist4',
+  'ecomflorist5',
+]);
+
+function resolveSiteSlug(req) {
+  const raw = String(req?.query?.site || req?.body?.site_slug || req?.body?.site || 'ecomflorist1')
+    .trim()
+    .toLowerCase();
+  return VALID_SITE_SLUGS.has(raw) ? raw : 'ecomflorist1';
+}
+
+async function getSettingsRow(siteSlug = 'ecomflorist1') {
+  const slug = VALID_SITE_SLUGS.has(siteSlug) ? siteSlug : 'ecomflorist1';
+  let row = await FloristSetting.findOne({ where: { site_slug: slug } });
   if (!row) {
-    row = await FloristSetting.create({ store_name: 'Bloom & Co.', whatsapp_number: '6281234567890' });
+    row = await FloristSetting.create({
+      site_slug: slug,
+      store_name: 'Bloom & Co.',
+      store_tagline: 'FLOWERS & GIFTS',
+      whatsapp_number: '6281234567890',
+    });
   }
   return row;
 }
@@ -148,10 +169,11 @@ async function getSettingsRow() {
 // PUBLIC ENDPOINTS
 // ==========================================
 
-async function getPublicBundle(_req, res, next) {
+async function getPublicBundle(req, res, next) {
   try {
+    const siteSlug = resolveSiteSlug(req);
     const [settings, categories, occasions, bestSellers, featured, testimonials, customMenus] = await Promise.all([
-      getSettingsRow(),
+      getSettingsRow(siteSlug),
       FloristCategory.findAll({ where: { type: 'category', is_active: true }, order: [['sort_order', 'ASC'], ['name', 'ASC']] }),
       FloristCategory.findAll({ where: { type: 'occasion', is_active: true }, order: [['sort_order', 'ASC'], ['name', 'ASC']] }),
       FloristProduct.findAll({
@@ -166,8 +188,8 @@ async function getPublicBundle(_req, res, next) {
         order: [['id', 'ASC']],
         limit: 8,
       }),
-      FloristTestimonial.findAll({ where: { is_active: true }, order: [['id', 'ASC']] }),
-      FloristCustomMenu.findAll({ where: { is_active: true }, order: [['sort_order', 'ASC'], ['id', 'ASC']] }),
+      FloristTestimonial.findAll({ where: { site_slug: siteSlug, is_active: true }, order: [['id', 'ASC']] }),
+      FloristCustomMenu.findAll({ where: { site_slug: siteSlug, is_active: true }, order: [['sort_order', 'ASC'], ['id', 'ASC']] }),
     ]);
 
     res.json({
@@ -694,9 +716,10 @@ async function adminOverview(_req, res, next) {
   }
 }
 
-async function adminGetSettings(_req, res, next) {
+async function adminGetSettings(req, res, next) {
   try {
-    res.json({ success: true, data: await getSettingsRow() });
+    const siteSlug = resolveSiteSlug(req);
+    res.json({ success: true, data: await getSettingsRow(siteSlug) });
   } catch (err) {
     next(err);
   }
@@ -704,7 +727,8 @@ async function adminGetSettings(_req, res, next) {
 
 async function adminUpdateSettings(req, res, next) {
   try {
-    const row = await getSettingsRow();
+    const siteSlug = resolveSiteSlug(req);
+    const row = await getSettingsRow(siteSlug);
     const fields = [
       'store_name', 'store_tagline', 'store_address', 'store_phone', 'whatsapp_number',
       'store_email', 'store_hours', 'currency_symbol', 'announcement_text', 'announcement_text_en',
@@ -1434,9 +1458,10 @@ async function adminExportCsv(req, res, next) {
   }
 }
 
-async function adminListTestimonials(_req, res, next) {
+async function adminListTestimonials(req, res, next) {
   try {
-    const rows = await FloristTestimonial.findAll({ order: [['id', 'DESC']] });
+    const siteSlug = resolveSiteSlug(req);
+    const rows = await FloristTestimonial.findAll({ where: { site_slug: siteSlug }, order: [['id', 'DESC']] });
     res.json({ success: true, data: rows });
   } catch (err) {
     next(err);
@@ -1445,12 +1470,14 @@ async function adminListTestimonials(_req, res, next) {
 
 async function adminCreateTestimonial(req, res, next) {
   try {
+    const siteSlug = resolveSiteSlug(req);
     const customer_name = String(req.body.customer_name || '').trim();
     const quote = String(req.body.quote || '').trim();
     if (!customer_name || !quote) {
       return res.status(400).json({ success: false, message: 'Nama pelanggan dan ulasan Bahasa Indonesia wajib diisi.' });
     }
     const row = await FloristTestimonial.create({
+      site_slug: siteSlug,
       customer_name,
       occasion: String(req.body.occasion || '').trim(),
       occasion_en: String(req.body.occasion_en || '').trim(),
@@ -1467,7 +1494,8 @@ async function adminCreateTestimonial(req, res, next) {
 
 async function adminUpdateTestimonial(req, res, next) {
   try {
-    const row = await FloristTestimonial.findByPk(req.params.id);
+    const siteSlug = resolveSiteSlug(req);
+    const row = await FloristTestimonial.findOne({ where: { id: req.params.id, site_slug: siteSlug } });
     if (!row) return res.status(404).json({ success: false, message: 'Testimoni tidak ditemukan.' });
     const patch = {};
     if (req.body.customer_name !== undefined) patch.customer_name = String(req.body.customer_name).trim();
@@ -1488,16 +1516,21 @@ async function adminUpdateTestimonial(req, res, next) {
 
 async function adminDeleteTestimonial(req, res, next) {
   try {
-    await FloristTestimonial.destroy({ where: { id: req.params.id } });
+    const siteSlug = resolveSiteSlug(req);
+    await FloristTestimonial.destroy({ where: { id: req.params.id, site_slug: siteSlug } });
     res.json({ success: true });
   } catch (err) {
     next(err);
   }
 }
 
-async function adminListCustomMenus(_req, res, next) {
+async function adminListCustomMenus(req, res, next) {
   try {
-    const rows = await FloristCustomMenu.findAll({ order: [['is_system', 'DESC'], ['sort_order', 'ASC'], ['id', 'ASC']] });
+    const siteSlug = resolveSiteSlug(req);
+    const rows = await FloristCustomMenu.findAll({
+      where: { site_slug: siteSlug },
+      order: [['is_system', 'DESC'], ['sort_order', 'ASC'], ['id', 'ASC']],
+    });
     res.json({ success: true, data: rows });
   } catch (err) {
     next(err);
@@ -1506,14 +1539,16 @@ async function adminListCustomMenus(_req, res, next) {
 
 async function adminCreateCustomMenu(req, res, next) {
   try {
+    const siteSlug = resolveSiteSlug(req);
     const menu_label_id = String(req.body.menu_label_id || '').trim();
     const title_id = String(req.body.title_id || '').trim();
     if (!menu_label_id || !title_id) {
       return res.status(400).json({ success: false, message: 'Label menu dan judul (Bahasa Indonesia) wajib diisi.' });
     }
     let slug = slugify(menu_label_id);
-    if (await FloristCustomMenu.count({ where: { slug } })) slug = `${slug}-${Date.now()}`;
+    if (await FloristCustomMenu.count({ where: { site_slug: siteSlug, slug } })) slug = `${slug}-${Date.now()}`;
     const row = await FloristCustomMenu.create({
+      site_slug: siteSlug,
       slug,
       menu_label_id,
       menu_label_en: String(req.body.menu_label_en || '').trim(),
@@ -1540,7 +1575,8 @@ async function adminCreateCustomMenu(req, res, next) {
 
 async function adminUpdateCustomMenu(req, res, next) {
   try {
-    const row = await FloristCustomMenu.findByPk(req.params.id);
+    const siteSlug = resolveSiteSlug(req);
+    const row = await FloristCustomMenu.findOne({ where: { id: req.params.id, site_slug: siteSlug } });
     if (!row) return res.status(404).json({ success: false, message: 'Menu tidak ditemukan.' });
     const patch = {};
     for (const f of ['menu_label_id', 'menu_label_en', 'kicker_id', 'kicker_en', 'title_id', 'title_en', 'body_id', 'body_en', 'cta_label_id', 'cta_label_en', 'cta_target']) {
@@ -1565,7 +1601,8 @@ async function adminUpdateCustomMenu(req, res, next) {
 
 async function adminDeleteCustomMenu(req, res, next) {
   try {
-    const row = await FloristCustomMenu.findByPk(req.params.id);
+    const siteSlug = resolveSiteSlug(req);
+    const row = await FloristCustomMenu.findOne({ where: { id: req.params.id, site_slug: siteSlug } });
     if (!row) return res.status(404).json({ success: false, message: 'Menu tidak ditemukan.' });
     if (row.is_system) {
       return res.status(400).json({ success: false, message: 'Menu bawaan "Tentang" tidak dapat dihapus. Anda hanya bisa menonaktifkannya.' });

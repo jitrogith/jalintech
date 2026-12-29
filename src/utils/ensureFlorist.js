@@ -202,7 +202,38 @@ async function runBootstrap() {
   await ensureColumnRaw('florist_custom_menus', 'cta_label_id', "VARCHAR(80) NULL DEFAULT 'Lihat Katalog'");
   await ensureColumnRaw('florist_custom_menus', 'cta_label_en', "VARCHAR(80) NULL DEFAULT 'Browse Catalog'");
   await ensureColumnRaw('florist_custom_menus', 'cta_target', "VARCHAR(120) NULL DEFAULT 'shop'");
+  await ensureColumnRaw('florist_settings', 'site_slug', "VARCHAR(40) NOT NULL DEFAULT 'ecomflorist1'");
+  await ensureColumnRaw('florist_testimonials', 'site_slug', "VARCHAR(40) NOT NULL DEFAULT 'ecomflorist1'");
+  await ensureColumnRaw('florist_custom_menus', 'site_slug', "VARCHAR(40) NOT NULL DEFAULT 'ecomflorist1'");
   await ensureColumnRaw('florist_testimonials', 'occasion_en', 'VARCHAR(80) NULL');
+
+  // Ensure florist_custom_menus allows same slug (e.g. 'tentang') across different site_slug templates
+  try {
+    const idxRows = await sequelize.query(
+      "SELECT DISTINCT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS cols FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'florist_custom_menus' AND NON_UNIQUE = 0 AND INDEX_NAME != 'PRIMARY' GROUP BY INDEX_NAME",
+      { type: sequelize.QueryTypes.SELECT }
+    );
+    for (const idx of idxRows) {
+      if (String(idx.cols).toLowerCase() === 'slug') {
+        await sequelize.query(`ALTER TABLE \`florist_custom_menus\` DROP INDEX \`${idx.INDEX_NAME}\``);
+        console.log(`[Florist] Dropped single-column unique index ${idx.INDEX_NAME} on florist_custom_menus.slug`);
+      }
+    }
+    const hasComposite = idxRows.some((idx) => String(idx.cols).toLowerCase() === 'site_slug,slug');
+    if (!hasComposite) {
+      await sequelize.query(
+        'ALTER TABLE `florist_custom_menus` ADD UNIQUE INDEX `uniq_florist_custom_menu_site_slug` (`site_slug`, `slug`)'
+      );
+      console.log('[Florist] Added composite unique index uniq_florist_custom_menu_site_slug');
+    }
+  } catch (err) {
+    console.warn('[Florist] Index adjustment warning on florist_custom_menus:', err.message);
+  }
+
+  // Ensure existing rows belong to ecomflorist1
+  await sequelize.query("UPDATE `florist_settings` SET `site_slug` = 'ecomflorist1' WHERE `site_slug` IS NULL OR `site_slug` = ''");
+  await sequelize.query("UPDATE `florist_testimonials` SET `site_slug` = 'ecomflorist1' WHERE `site_slug` IS NULL OR `site_slug` = ''");
+  await sequelize.query("UPDATE `florist_custom_menus` SET `site_slug` = 'ecomflorist1' WHERE `site_slug` IS NULL OR `site_slug` = ''");
   await ensureColumnRaw('florist_testimonials', 'quote_en', 'TEXT NULL');
   await ensureColumnRaw('florist_categories', 'name_id', 'VARCHAR(120) NULL');
   await ensureColumnRaw('florist_categories', 'description_id', 'TEXT NULL');
@@ -600,6 +631,118 @@ async function runBootstrap() {
       cta_label_en: 'Browse Catalog',
       cta_target: 'shop',
     });
+  }
+
+  // 7c. Ensure independent per-template Pengaturan Toko (settings, testimonials, custom_menus) for ecomflorist2..5
+  const baseSettingsRow = await FloristSetting.findOne({ where: { site_slug: 'ecomflorist1' } });
+  const baseMenuRow = await FloristCustomMenu.findOne({ where: { site_slug: 'ecomflorist1', slug: 'tentang' } });
+  const baseTests = await FloristTestimonial.findAll({ where: { site_slug: 'ecomflorist1' }, order: [['id', 'ASC']] });
+
+  const SITE_PRESETS = [
+    {
+      site_slug: 'ecomflorist2',
+      store_name: 'Verdure Atelier',
+      store_tagline: 'BOTANICAL ATELIER',
+      hero_image: '/assets/ecomflorist1/prod-red-roses.jpg',
+      theme_primary: '#18221B',
+      theme_accent: '#C9A96E',
+      theme_accent_deep: '#C9A96E',
+      theme_bg: '#111A14',
+      theme_hero_accent: '#C9A96E',
+    },
+    {
+      site_slug: 'ecomflorist3',
+      store_name: 'Petal Pop',
+      store_tagline: 'MODERN BOUQUET BOUTIQUE',
+      hero_image: '/assets/ecomflorist1/prod-pastel-tulips.jpg',
+      theme_primary: '#E85D75',
+      theme_accent: '#FFE0E6',
+      theme_accent_deep: '#2D8A5E',
+      theme_bg: '#FFFBF2',
+      theme_hero_accent: '#2D8A5E',
+    },
+    {
+      site_slug: 'ecomflorist4',
+      store_name: 'Kōbō Hanaya',
+      store_tagline: '花屋 • STUDIO',
+      hero_image: '/assets/ecomflorist1/prod-white-lilies.jpg',
+      theme_primary: '#1E1E1B',
+      theme_accent: '#EAE7E0',
+      theme_accent_deep: '#9C6644',
+      theme_bg: '#FAF9F6',
+      theme_hero_accent: '#9C6644',
+    },
+    {
+      site_slug: 'ecomflorist5',
+      store_name: 'La Maison Flora',
+      store_tagline: 'PARISIAN FLORIST',
+      hero_image: '/assets/ecomflorist1/prod-orchid-elegance.jpg',
+      theme_primary: '#5A1F33',
+      theme_accent: '#F4EAE4',
+      theme_accent_deep: '#B08D57',
+      theme_bg: '#FFFEFC',
+      theme_hero_accent: '#D4B47A',
+    },
+  ];
+
+  for (const preset of SITE_PRESETS) {
+    const existingSet = await FloristSetting.findOne({ where: { site_slug: preset.site_slug } });
+    if (!existingSet) {
+      const baseData = baseSettingsRow ? baseSettingsRow.toJSON() : {};
+      delete baseData.id;
+      delete baseData.created_at;
+      delete baseData.updated_at;
+      delete baseData.createdAt;
+      delete baseData.updatedAt;
+      await FloristSetting.create({
+        ...baseData,
+        site_slug: preset.site_slug,
+        store_name: preset.store_name,
+        store_tagline: preset.store_tagline,
+        hero_image: preset.hero_image,
+        theme_primary: preset.theme_primary,
+        theme_accent: preset.theme_accent,
+        theme_accent_deep: preset.theme_accent_deep,
+        theme_bg: preset.theme_bg,
+        theme_hero_accent: preset.theme_hero_accent,
+        qris_account_name: `${preset.store_name} Studio`,
+      });
+    }
+
+    const existingMenuCount = await FloristCustomMenu.count({ where: { site_slug: preset.site_slug } });
+    if (existingMenuCount === 0 && baseMenuRow) {
+      const mData = baseMenuRow.toJSON();
+      delete mData.id;
+      delete mData.created_at;
+      delete mData.updated_at;
+      delete mData.createdAt;
+      delete mData.updatedAt;
+      await FloristCustomMenu.create({
+        ...mData,
+        site_slug: preset.site_slug,
+        slug: 'tentang',
+        is_system: true,
+      });
+    }
+
+    const existingTestCount = await FloristTestimonial.count({ where: { site_slug: preset.site_slug } });
+    if (existingTestCount === 0 && baseTests.length > 0) {
+      await FloristTestimonial.bulkCreate(
+        baseTests.map((bt) => {
+          const td = bt.toJSON();
+          return {
+            site_slug: preset.site_slug,
+            customer_name: td.customer_name,
+            occasion: td.occasion,
+            occasion_en: td.occasion_en,
+            quote: td.quote,
+            quote_en: td.quote_en,
+            rating: td.rating,
+            is_active: td.is_active,
+          };
+        })
+      );
+    }
   }
 
   // 8. Register `ecomflorist1` inside main jalintech templates catalog

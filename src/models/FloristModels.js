@@ -5,6 +5,7 @@ module.exports = (sequelize) => {
     'FloristSetting',
     {
       id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+      site_slug: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'ecomflorist1' },
       store_name: DataTypes.STRING(140),
       store_tagline: DataTypes.STRING(120),
       store_logo: DataTypes.STRING(300),
@@ -231,6 +232,7 @@ module.exports = (sequelize) => {
     'FloristTestimonial',
     {
       id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+      site_slug: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'ecomflorist1' },
       customer_name: DataTypes.STRING(100),
       occasion: DataTypes.STRING(80),
       occasion_en: DataTypes.STRING(80),
@@ -246,7 +248,8 @@ module.exports = (sequelize) => {
     'FloristCustomMenu',
     {
       id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
-      slug: { type: DataTypes.STRING(100), unique: true },
+      site_slug: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'ecomflorist1' },
+      slug: { type: DataTypes.STRING(100) },
       menu_label_id: DataTypes.STRING(80),
       menu_label_en: DataTypes.STRING(80),
       kicker_id: DataTypes.STRING(120),
