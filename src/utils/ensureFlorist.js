@@ -148,6 +148,13 @@ async function runBootstrap() {
   await ensureColumnRaw('florist_settings', 'about_title_id', 'VARCHAR(180) NULL');
   await ensureColumnRaw('florist_settings', 'about_body', 'TEXT NULL');
   await ensureColumnRaw('florist_settings', 'about_body_id', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'announcement_text_en', 'VARCHAR(240) NULL');
+  await ensureColumnRaw('florist_settings', 'show_announcement', 'TINYINT(1) NOT NULL DEFAULT 1');
+  await ensureColumnRaw('florist_settings', 'theme_primary', "VARCHAR(20) NULL DEFAULT '#3D4A3A'");
+  await ensureColumnRaw('florist_settings', 'theme_accent', "VARCHAR(20) NULL DEFAULT '#E8B4B8'");
+  await ensureColumnRaw('florist_settings', 'theme_accent_deep', "VARCHAR(20) NULL DEFAULT '#D28F96'");
+  await ensureColumnRaw('florist_settings', 'theme_bg', "VARCHAR(20) NULL DEFAULT '#FAF8F4'");
+  await ensureColumnRaw('florist_settings', 'theme_hero_accent', "VARCHAR(20) NULL DEFAULT '#B96F78'");
   await ensureColumnRaw('florist_categories', 'name_id', 'VARCHAR(120) NULL');
   await ensureColumnRaw('florist_categories', 'description_id', 'TEXT NULL');
   await ensureColumnRaw('florist_products', 'name_id', 'VARCHAR(180) NULL');
@@ -230,6 +237,17 @@ async function runBootstrap() {
       if (!s.about_body) {
         patch.about_body = 'Bloom & Co. is an independent single-store florist studio dedicated to turning milestones into lasting floral memories. Every bouquet is arranged fresh each morning, paid easily via QRIS, and photographed upon delivery.';
       }
+      if (!s.announcement_text || s.announcement_text === 'Free Delivery on orders over Rp 500.000') {
+        patch.announcement_text = 'Gratis Ongkir untuk pesanan di atas Rp 500.000';
+      }
+      if (!s.announcement_text_en) {
+        patch.announcement_text_en = 'Free Delivery on orders over Rp 500.000';
+      }
+      if (!s.theme_primary) patch.theme_primary = '#3D4A3A';
+      if (!s.theme_accent) patch.theme_accent = '#E8B4B8';
+      if (!s.theme_accent_deep) patch.theme_accent_deep = '#D28F96';
+      if (!s.theme_bg) patch.theme_bg = '#FAF8F4';
+      if (!s.theme_hero_accent) patch.theme_hero_accent = '#B96F78';
       if (Object.keys(patch).length > 0) {
         await s.update(patch);
       }

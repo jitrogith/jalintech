@@ -704,7 +704,8 @@ async function adminUpdateSettings(req, res, next) {
     const row = await getSettingsRow();
     const fields = [
       'store_name', 'store_tagline', 'store_address', 'store_phone', 'whatsapp_number',
-      'store_email', 'store_hours', 'currency_symbol', 'announcement_text',
+      'store_email', 'store_hours', 'currency_symbol', 'announcement_text', 'announcement_text_en',
+      'theme_primary', 'theme_accent', 'theme_accent_deep', 'theme_bg', 'theme_hero_accent',
       'hero_badge', 'hero_badge_id', 'hero_title', 'hero_title_id',
       'hero_title_accent', 'hero_title_accent_id', 'hero_subtitle', 'hero_subtitle_id',
       'about_kicker', 'about_kicker_id', 'about_title', 'about_title_id',
@@ -719,7 +720,7 @@ async function adminUpdateSettings(req, res, next) {
         patch[f] = f === 'whatsapp_number' || f === 'store_phone' ? normalizePhone(req.body[f]) : req.body[f];
       }
     }
-    for (const bf of ['show_social_media', 'show_hero_badge', 'show_hero_title', 'show_hero_subtitle']) {
+    for (const bf of ['show_social_media', 'show_announcement', 'show_hero_badge', 'show_hero_title', 'show_hero_subtitle']) {
       if (req.body[bf] !== undefined) {
         patch[bf] = req.body[bf] === 'true' || req.body[bf] === true || req.body[bf] === '1';
       }
