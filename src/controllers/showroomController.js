@@ -5,16 +5,16 @@ const { ClientWebsite, Category, CarBrand, CarModel, CarListing } = require('../
 const { ok, fail } = require('../utils/apiResponse');
 
 const DEFAULT_SHOWROOM_CONFIG = {
-  header_jargon: 'Used Car Showroom • Jepang & Eropa',
+  header_jargon: 'Used Car Showroom • Multi-Brand Pilihan',
   hero_badge: 'Inspeksi 160 Titik • Bebas Tabrak & Banjir',
-  hero_title: 'Showroom Mobil Bekas Jepang & Eropa Terpercaya',
+  hero_title: 'Showroom Mobil Bekas Pilihan Multi-Merek Terpercaya',
   business_hours: 'Buka Setiap Hari: 09.00 – 18.00 WIB',
   maps_embed_url: '',
   hero_image_url: '/assets/carshowroom/hero-showroom.jpg',
   stat_1_title: '160 Titik',
   stat_1_label: 'Lulus Uji Inspeksi',
-  stat_2_title: 'Jepang & Eropa',
-  stat_2_label: 'Merek Ternama',
+  stat_2_title: 'Multi-Merek',
+  stat_2_label: 'Toyota, Suzuki, BMW & lainnya',
   stat_3_title: 'DP Ringan',
   stat_3_label: 'Proses Kredit Cepat',
 };
@@ -25,9 +25,9 @@ const DEFAULT_SITE_DATA = {
   address: 'Jl. Sultan Iskandar Muda No. 88, Arteri Pondok Indah, Jakarta Selatan 12240',
   email: 'sales@carshowroom.jalintech.com',
   phone: '081234567890',
-  tagline: 'Showroom Mobil Bekas Berkualitas — Jepang & Eropa Bergaransi',
+  tagline: 'Showroom Mobil Bekas Berkualitas — Pilihan Multi-Merek Bergaransi',
   description:
-    'Pilihan mobil bekas premium dan harian dari merek ternama Jepang dan Eropa. Lulus inspeksi 160 titik, bebas tabrak & banjir, surat resmi terjamin, siap test drive dan pembiayaan kredit fleksibel.',
+    'Pilihan lengkap mobil bekas berkualitas dari berbagai merek favorit seperti Toyota, Suzuki, Mitsubishi, Honda, Mazda, BMW, Mercedes-Benz, hingga Volkswagen. Lulus inspeksi 160 titik, bebas tabrak & banjir, surat resmi terjamin.',
 };
 
 function parseBool(val, fallback = true) {
@@ -303,12 +303,9 @@ async function listBrandsAdmin(_req, res, next) {
 async function createBrand(req, res, next) {
   try {
     const name = String(req.body.name || '').trim();
-    const origin = String(req.body.origin || 'Jepang').trim();
+    const origin = String(req.body.origin || 'Umum').trim() || 'Umum';
     if (name.length < 2) {
       return fail(res, 'Nama merek minimal 2 karakter', 400);
-    }
-    if (!['Jepang', 'Eropa', 'Lainnya'].includes(origin)) {
-      return fail(res, 'Asal pabrikan harus Jepang, Eropa, atau Lainnya', 400);
     }
 
     const existing = await CarBrand.findOne({ where: { name } });
@@ -338,11 +335,9 @@ async function updateBrand(req, res, next) {
     if (!brand) return fail(res, 'Merek tidak ditemukan', 404);
 
     const name = req.body.name !== undefined ? String(req.body.name).trim() : brand.name;
-    const origin = req.body.origin !== undefined ? String(req.body.origin).trim() : brand.origin;
+    const origin =
+      req.body.origin !== undefined ? String(req.body.origin).trim() || 'Umum' : brand.origin;
     if (name.length < 2) return fail(res, 'Nama merek minimal 2 karakter', 400);
-    if (!['Jepang', 'Eropa', 'Lainnya'].includes(origin)) {
-      return fail(res, 'Asal pabrikan harus Jepang, Eropa, atau Lainnya', 400);
-    }
 
     const duplicate = await CarBrand.findOne({
       where: { name, id: { [Op.ne]: brand.id } },
