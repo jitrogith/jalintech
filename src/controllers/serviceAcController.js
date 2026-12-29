@@ -50,9 +50,54 @@ const DEFAULT_CONFIG = {
   hero_image_url: '/assets/serviceac/hero-service.webp',
 };
 
+const SERVICEAC_PRESETS = {
+  serviceac: {
+    company_name: 'serviceac4',
+    tagline: 'Jasa Cuci, Isi Freon & Perbaikan AC Bergaransi — Teknisi Datang Tepat Waktu',
+    custom_config: {
+      header_jargon: 'Layanan Service AC Profesional & Bergaransi',
+      theme_color: '#0284c7',
+      hero_image_url: '/assets/serviceac/hero-service.webp',
+    },
+  },
+  serviceac1: {
+    company_name: 'SejukRumah AC Care',
+    tagline: 'Teknisi AC Ramah & Bersih untuk Kenyamanan Keluarga di Rumah',
+    custom_config: {
+      header_jargon: 'Layanan AC Rumah Tangga & Apartemen',
+      hero_badge_text: 'Garansi Resmi 30 Hari • Teknisi Berpengalaman & Rapi',
+      theme_color: '#d97706',
+      hero_image_url: '/assets/serviceac/gal-cuci-rumah.webp',
+      gbp_place_name: 'SejukRumah AC Care Official',
+    },
+  },
+  serviceac2: {
+    company_name: 'AeroCool Technical Studio',
+    tagline: 'Precision HVAC Maintenance, Diagnostics & Commercial Cooling',
+    custom_config: {
+      header_jargon: 'Commercial & Residential HVAC Engineering',
+      hero_badge_text: 'ISO-Grade Diagnostics • Garansi 30 Hari & Faktur Resmi',
+      theme_color: '#1d4ed8',
+      hero_image_url: '/assets/serviceac/gal-servis-kantor.webp',
+      gbp_place_name: 'AeroCool Technical Studio Workshop',
+    },
+  },
+  serviceac3: {
+    company_name: 'BursaServiceAC Express',
+    tagline: 'Portal Pesan Teknisi AC On-Demand — Cepat, Jelas & Terjamin',
+    custom_config: {
+      header_jargon: 'Portal Service AC Express & Terjamin',
+      hero_badge_text: 'Siaga Harian Jabodetabek • Harga Transparan Sejak Awal',
+      theme_color: '#0d9488',
+      hero_image_url: '/assets/serviceac/gal-pasang-baru.webp',
+      gbp_place_name: 'BursaServiceAC Express Hub',
+    },
+  },
+};
+
 const DEFAULT_SITE_DATA = {
   subdomain: 'serviceac',
-  company_name: 'serviceac',
+  company_name: 'serviceac4',
   address: 'Jl. Kesehatan Raya No. 45, Bintaro, Jakarta Selatan 12330',
   email: 'halo@serviceac.jalintech.com',
   phone: '081234567890',
@@ -97,11 +142,18 @@ async function ensureServiceAcSite(rawSubdomain = 'serviceac') {
       (await Category.findOne({ where: { slug: 'professional-services' } })) ||
       (await Category.findOne({ order: [['id', 'ASC']] }));
 
+    const preset = SERVICEAC_PRESETS[subdomain] || SERVICEAC_PRESETS.serviceac;
+
     site = await ClientWebsite.create({
       category_id: cat ? cat.id : 1,
       ...DEFAULT_SITE_DATA,
       subdomain,
-      custom_config: DEFAULT_CONFIG,
+      company_name: preset.company_name,
+      tagline: preset.tagline,
+      custom_config: {
+        ...DEFAULT_CONFIG,
+        ...(preset.custom_config || {}),
+      },
       is_published: true,
     });
 
@@ -115,10 +167,12 @@ async function ensureServiceAcSite(rawSubdomain = 'serviceac') {
 
 function mergeSitePayload(site) {
   const plain = site.get ? site.get({ plain: true }) : site;
+  const preset = SERVICEAC_PRESETS[plain.subdomain] || SERVICEAC_PRESETS.serviceac;
   return {
     ...plain,
     custom_config: {
       ...DEFAULT_CONFIG,
+      ...(preset.custom_config || {}),
       ...(plain.custom_config || {}),
     },
   };
