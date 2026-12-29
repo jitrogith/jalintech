@@ -3,6 +3,7 @@ const path = require('path');
 const { Op, fn, col, where: sequelizeWhere } = require('sequelize');
 const { ClientWebsite, Category, CarBrand, CarModel, CarListing } = require('../models');
 const { ok, fail } = require('../utils/apiResponse');
+const { buildDefaultSocialLinks, parseSocialLinks } = require('../utils/socialMedia');
 
 const DEFAULT_SHOWROOM_CONFIG = {
   header_jargon: 'Used Car Showroom • Multi-Brand Pilihan',
@@ -17,6 +18,8 @@ const DEFAULT_SHOWROOM_CONFIG = {
   stat_2_label: 'Toyota, Suzuki, BMW & lainnya',
   stat_3_title: 'DP Ringan',
   stat_3_label: 'Proses Kredit Cepat',
+  show_social_media: true,
+  social_links: buildDefaultSocialLinks('carshowroom.id'),
 };
 
 const SHOWROOM_PRESETS = {
@@ -161,13 +164,20 @@ async function ensureShowroomSite(rawSubdomain = 'carshowroom') {
 function mergeSitePayload(site) {
   const plain = site.get ? site.get({ plain: true }) : site;
   const preset = SHOWROOM_PRESETS[plain.subdomain] || SHOWROOM_PRESETS.carshowroom;
+  const merged = {
+    ...DEFAULT_SHOWROOM_CONFIG,
+    ...(preset.custom_config || {}),
+    ...(plain.custom_config || {}),
+  };
+  merged.show_social_media =
+    merged.show_social_media !== undefined ? parseBool(merged.show_social_media, true) : true;
+  merged.social_links = parseSocialLinks(
+    merged.social_links,
+    buildDefaultSocialLinks(plain.subdomain || 'carshowroom.id')
+  );
   return {
     ...plain,
-    custom_config: {
-      ...DEFAULT_SHOWROOM_CONFIG,
-      ...(preset.custom_config || {}),
-      ...(plain.custom_config || {}),
-    },
+    custom_config: merged,
   };
 }
 
@@ -310,6 +320,19 @@ async function updateSettingsAdmin(req, res, next) {
         body.stat_3_title !== undefined ? String(body.stat_3_title).trim() : prevConfig.stat_3_title,
       stat_3_label:
         body.stat_3_label !== undefined ? String(body.stat_3_label).trim() : prevConfig.stat_3_label,
+      show_social_media:
+        body.show_social_media !== undefined
+          ? parseBool(body.show_social_media, true)
+          : prevConfig.show_social_media !== undefined
+            ? parseBool(prevConfig.show_social_media, true)
+            : true,
+      social_links:
+        body.social_links !== undefined
+          ? parseSocialLinks(
+              body.social_links,
+              prevConfig.social_links || buildDefaultSocialLinks(subdomain)
+            )
+          : parseSocialLinks(prevConfig.social_links, buildDefaultSocialLinks(subdomain)),
     };
 
     const companyName =

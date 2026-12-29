@@ -14,6 +14,7 @@ const {
 } = require('../models');
 const { ok, fail } = require('../utils/apiResponse');
 const slugify = require('../utils/slugify');
+const { buildDefaultSocialLinks, parseSocialLinks } = require('../utils/socialMedia');
 
 const DEFAULT_FRAME_ORDER = [
   'hero',
@@ -78,6 +79,8 @@ const DEFAULT_CONFIG = {
   show_testimonials: true,
   show_location: true,
   show_footer: true,
+  show_social_media: true,
+  social_links: buildDefaultSocialLinks('serviceac.id'),
   local_city: 'Jakarta Selatan & Jabodetabek',
   service_areas:
     'Jakarta Selatan, Jakarta Barat, Jakarta Pusat, Tangerang Selatan, Depok, Bekasi',
@@ -223,6 +226,12 @@ function mergeSitePayload(site) {
     ...(plain.custom_config || {}),
   };
   merged.frame_order = parseFrameOrder(merged.frame_order, DEFAULT_FRAME_ORDER);
+  merged.show_social_media =
+    merged.show_social_media !== undefined ? parseBool(merged.show_social_media, true) : true;
+  merged.social_links = parseSocialLinks(
+    merged.social_links,
+    buildDefaultSocialLinks(plain.subdomain || 'serviceac.id')
+  );
   return {
     ...plain,
     custom_config: merged,
@@ -536,6 +545,19 @@ async function updateSettingsAdmin(req, res, next) {
         body.show_location !== undefined ? parseBool(body.show_location, true) : currentConfig.show_location,
       show_footer:
         body.show_footer !== undefined ? parseBool(body.show_footer, true) : currentConfig.show_footer,
+      show_social_media:
+        body.show_social_media !== undefined
+          ? parseBool(body.show_social_media, true)
+          : currentConfig.show_social_media !== undefined
+            ? parseBool(currentConfig.show_social_media, true)
+            : true,
+      social_links:
+        body.social_links !== undefined
+          ? parseSocialLinks(
+              body.social_links,
+              currentConfig.social_links || buildDefaultSocialLinks(subdomain)
+            )
+          : parseSocialLinks(currentConfig.social_links, buildDefaultSocialLinks(subdomain)),
       local_city: body.local_city !== undefined ? body.local_city : currentConfig.local_city,
       service_areas: body.service_areas !== undefined ? body.service_areas : currentConfig.service_areas,
       business_hours: body.business_hours !== undefined ? body.business_hours : currentConfig.business_hours,

@@ -4,6 +4,7 @@ const { Op } = require('sequelize');
 const { ClientWebsite, Category } = require('../models');
 const slugify = require('../utils/slugify');
 const { ok, fail } = require('../utils/apiResponse');
+const { buildDefaultSocialLinks, parseSocialLinks } = require('../utils/socialMedia');
 
 const RESERVED_SUBDOMAINS = new Set([
   'www',
@@ -120,6 +121,19 @@ const categoryInclude = {
   attributes: ['id', 'name', 'slug', 'description'],
 };
 
+function normalizeSiteConfig(siteObj) {
+  const plain = siteObj.get ? siteObj.get({ plain: true }) : siteObj;
+  const cfg = plain.custom_config && typeof plain.custom_config === 'object' ? plain.custom_config : {};
+  return {
+    ...plain,
+    custom_config: {
+      ...cfg,
+      show_social_media: cfg.show_social_media !== undefined ? parseBool(cfg.show_social_media, true) : true,
+      social_links: parseSocialLinks(cfg.social_links, buildDefaultSocialLinks(plain.subdomain || 'klien')),
+    },
+  };
+}
+
 async function listPublic(_req, res, next) {
   try {
     const items = await ClientWebsite.findAll({
@@ -127,7 +141,7 @@ async function listPublic(_req, res, next) {
       include: [categoryInclude],
       order: [['created_at', 'DESC']],
     });
-    return ok(res, items);
+    return ok(res, items.map(normalizeSiteConfig));
   } catch (err) {
     next(err);
   }
@@ -148,7 +162,7 @@ async function getBySubdomainPublic(req, res, next) {
     if (!item) {
       return fail(res, 'Client website not found or not published', 404);
     }
-    return ok(res, item);
+    return ok(res, normalizeSiteConfig(item));
   } catch (err) {
     next(err);
   }
@@ -177,7 +191,7 @@ async function listAdmin(req, res, next) {
       include: [categoryInclude],
       order: [['created_at', 'DESC']],
     });
-    return ok(res, items);
+    return ok(res, items.map(normalizeSiteConfig));
   } catch (err) {
     next(err);
   }
@@ -215,11 +229,16 @@ async function create(req, res, next) {
       phone: String(req.body.phone).trim(),
       tagline: req.body.tagline ? String(req.body.tagline).trim() : null,
       description: req.body.description ? String(req.body.description).trim() : null,
+      custom_config: {
+        show_social_media:
+          req.body.show_social_media !== undefined ? parseBool(req.body.show_social_media, true) : true,
+        social_links: parseSocialLinks(req.body.social_links, buildDefaultSocialLinks(subdomain)),
+      },
       is_published: parseBool(req.body.is_published, true),
     });
 
     const fullRecord = await ClientWebsite.findByPk(created.id, { include: [categoryInclude] });
-    return ok(res, fullRecord, 'Client website created successfully', 201);
+    return ok(res, normalizeSiteConfig(fullRecord), 'Client website created successfully', 201);
   } catch (err) {
     if (req.file) removeUploadedLogo(`/uploads/client-websites/${req.file.filename}`);
     next(err);
@@ -272,6 +291,24 @@ async function update(req, res, next) {
       nextLogoUrl = req.body.logo_url ? String(req.body.logo_url).trim() : null;
     }
 
+    const prevCfg = item.custom_config && typeof item.custom_config === 'object' ? item.custom_config : {};
+    const nextConfig = {
+      ...prevCfg,
+      show_social_media:
+        req.body.show_social_media !== undefined
+          ? parseBool(req.body.show_social_media, true)
+          : prevCfg.show_social_media !== undefined
+            ? parseBool(prevCfg.show_social_media, true)
+            : true,
+      social_links:
+        req.body.social_links !== undefined
+          ? parseSocialLinks(
+              req.body.social_links,
+              prevCfg.social_links || buildDefaultSocialLinks(nextSubdomain)
+            )
+          : parseSocialLinks(prevCfg.social_links, buildDefaultSocialLinks(nextSubdomain)),
+    };
+
     await item.update({
       category_id: categoryId,
       company_name: nextCompanyName,
@@ -291,6 +328,7 @@ async function update(req, res, next) {
         req.body.description !== undefined
           ? String(req.body.description).trim() || null
           : item.description,
+      custom_config: nextConfig,
       is_published:
         req.body.is_published !== undefined
           ? parseBool(req.body.is_published, item.is_published)
@@ -298,7 +336,7 @@ async function update(req, res, next) {
     });
 
     const fullRecord = await ClientWebsite.findByPk(item.id, { include: [categoryInclude] });
-    return ok(res, fullRecord, 'Client website updated successfully');
+    return ok(res, normalizeSiteConfig(fullRecord), 'Client website updated successfully');
   } catch (err) {
     if (req.file) removeUploadedLogo(`/uploads/client-websites/${req.file.filename}`);
     next(err);
