@@ -19,6 +19,61 @@ const DEFAULT_SHOWROOM_CONFIG = {
   stat_3_label: 'Proses Kredit Cepat',
 };
 
+const SHOWROOM_PRESETS = {
+  carshowroom: {
+    company_name: 'AutoPrime Car Showroom',
+    tagline: 'Showroom Mobil Bekas Berkualitas — Pilihan Multi-Merek Bergaransi',
+    description:
+      'Pilihan lengkap mobil bekas berkualitas dari berbagai merek favorit seperti Toyota, Suzuki, Mitsubishi, Honda, Mazda, BMW, Mercedes-Benz, hingga Volkswagen. Lulus inspeksi 160 titik, bebas tabrak & banjir, surat resmi terjamin.',
+    custom_config: DEFAULT_SHOWROOM_CONFIG,
+  },
+  carshowroom1: {
+    company_name: 'Garasi Santai Mobil',
+    tagline: 'Beli Mobil Bekas Berkualitas Nggak Pakai Ribet',
+    description:
+      'Showroom bernuansa santai dan transparan untuk mencari mobil keluarga maupun harian pilihan. Boleh cek unit sepuasnya, ngobrol santai soal harga, dan dibantu kredit sampai beres.',
+    custom_config: {
+      ...DEFAULT_SHOWROOM_CONFIG,
+      header_jargon: 'Mode Casual • Garasi Mobil Pilihan',
+      hero_badge: 'Cek Sepuasnya • Transparan Tanpa Ribet',
+      hero_title: 'Cari Mobil Bekas Idaman dengan Santai & Transparan',
+      hero_image_url: '/assets/carshowroom/mazda-cx5.jpg',
+      stat_1_title: 'Anti Ribet',
+      stat_1_label: 'Tanya & Nego Santai',
+    },
+  },
+  carshowroom2: {
+    company_name: 'NexDrive Auto Studio',
+    tagline: 'Curated Used Car Gallery & Inspection Studio',
+    description:
+      'Kurasi mobil bekas dengan pendekatan studio modern: histori servis terverifikasi, laporan kondisi objektif, estimasi pembiayaan presisi, dan konsultasi cepat melalui WhatsApp.',
+    custom_config: {
+      ...DEFAULT_SHOWROOM_CONFIG,
+      header_jargon: 'Mode Modern • Curated Auto Studio',
+      hero_badge: 'Verified History • Studio Inspection Grade',
+      hero_title: 'Kurasi Mobil Bekas dengan Standar Studio Modern',
+      hero_image_url: '/assets/carshowroom/bmw-320i.jpg',
+      stat_2_title: '100% Teruji',
+      stat_2_label: 'Riwayat & Dokumen Resmi',
+    },
+  },
+  carshowroom3: {
+    company_name: 'Bursa Mobil Nusantara',
+    tagline: 'Pusat Jual Beli Mobil Bekas Terpercaya & Lengkap',
+    description:
+      'Bursa mobil bekas umum untuk kebutuhan keluarga dan operasional usaha. Tersedia beragam merek populer dengan perbandingan simulasi cicilan lengkap dan lokasi mudah diakses.',
+    custom_config: {
+      ...DEFAULT_SHOWROOM_CONFIG,
+      header_jargon: 'Mode Umum • Bursa Mobil Terpercaya',
+      hero_badge: 'Stok Lengkap • Cash & Kredit Mudah',
+      hero_title: 'Bursa Mobil Bekas Terpercaya untuk Keluarga & Bisnis',
+      hero_image_url: '/assets/carshowroom/innova-zenix.jpg',
+      stat_3_title: 'Tenor 1–5 Thn',
+      stat_3_label: 'Perbandingan Cicilan Jelas',
+    },
+  },
+};
+
 const DEFAULT_SITE_DATA = {
   subdomain: 'carshowroom',
   company_name: 'AutoPrime Car Showroom',
@@ -70,9 +125,10 @@ function removeShowroomUpload(fileUrl) {
   }
 }
 
-async function ensureShowroomSite() {
+async function ensureShowroomSite(rawSubdomain = 'carshowroom') {
+  const subdomain = String(rawSubdomain || 'carshowroom').trim().toLowerCase();
   let site = await ClientWebsite.findOne({
-    where: { subdomain: 'carshowroom' },
+    where: { subdomain },
     include: [{ model: Category, as: 'category', attributes: ['id', 'name', 'slug'] }],
   });
 
@@ -81,10 +137,16 @@ async function ensureShowroomSite() {
       (await Category.findOne({ where: { slug: 'automotive-motorcycle-dealer' } })) ||
       (await Category.findOne({ order: [['id', 'ASC']] }));
 
+    const preset = SHOWROOM_PRESETS[subdomain] || SHOWROOM_PRESETS.carshowroom;
+
     site = await ClientWebsite.create({
       category_id: autoCat ? autoCat.id : 1,
       ...DEFAULT_SITE_DATA,
-      custom_config: DEFAULT_SHOWROOM_CONFIG,
+      subdomain,
+      company_name: preset.company_name,
+      tagline: preset.tagline,
+      description: preset.description,
+      custom_config: preset.custom_config,
       is_published: true,
     });
 
@@ -98,10 +160,12 @@ async function ensureShowroomSite() {
 
 function mergeSitePayload(site) {
   const plain = site.get ? site.get({ plain: true }) : site;
+  const preset = SHOWROOM_PRESETS[plain.subdomain] || SHOWROOM_PRESETS.carshowroom;
   return {
     ...plain,
     custom_config: {
       ...DEFAULT_SHOWROOM_CONFIG,
+      ...(preset.custom_config || {}),
       ...(plain.custom_config || {}),
     },
   };
@@ -118,8 +182,8 @@ async function getPublicShowroom(req, res, next) {
       include: [{ model: Category, as: 'category', attributes: ['id', 'name', 'slug'] }],
     });
 
-    if (!site && subdomain === 'carshowroom') {
-      site = await ensureShowroomSite();
+    if (!site && (subdomain === 'carshowroom' || Boolean(SHOWROOM_PRESETS[subdomain]))) {
+      site = await ensureShowroomSite(subdomain);
     }
 
     if (!site) {
@@ -170,9 +234,10 @@ async function getPublicShowroom(req, res, next) {
 // ==========================================
 // ADMIN: SHOWROOM SETTINGS & BRANDING
 // ==========================================
-async function getSettingsAdmin(_req, res, next) {
+async function getSettingsAdmin(req, res, next) {
   try {
-    const site = await ensureShowroomSite();
+    const subdomain = String(req.query.subdomain || 'carshowroom').trim().toLowerCase();
+    const site = await ensureShowroomSite(subdomain);
     return ok(res, mergeSitePayload(site));
   } catch (err) {
     next(err);
@@ -181,8 +246,11 @@ async function getSettingsAdmin(_req, res, next) {
 
 async function updateSettingsAdmin(req, res, next) {
   try {
-    const site = await ensureShowroomSite();
     const body = req.body || {};
+    const subdomain = String(req.query.subdomain || body.subdomain || 'carshowroom')
+      .trim()
+      .toLowerCase();
+    const site = await ensureShowroomSite(subdomain);
     const files = req.files || {};
     const logoFile = files.logo?.[0] || null;
     const heroFile = files.hero_image?.[0] || null;
@@ -273,7 +341,7 @@ async function updateSettingsAdmin(req, res, next) {
         body.is_published !== undefined ? parseBool(body.is_published, true) : site.is_published,
     });
 
-    const refreshed = await ensureShowroomSite();
+    const refreshed = await ensureShowroomSite(subdomain);
     return ok(res, mergeSitePayload(refreshed), 'Pengaturan showroom berhasil disimpan');
   } catch (err) {
     next(err);
