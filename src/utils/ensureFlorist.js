@@ -663,8 +663,8 @@ async function runBootstrap() {
     },
     {
       site_slug: 'ecomflorist4',
-      store_name: 'Kōbō Hanaya',
-      store_tagline: '花屋 • STUDIO',
+      store_name: 'Kobo Hanaya',
+      store_tagline: 'HANAYA STUDIO',
       hero_image: '/assets/ecomflorist1/prod-white-lilies.jpg',
       theme_primary: '#1E1E1B',
       theme_accent: '#EAE7E0',
@@ -705,6 +705,15 @@ async function runBootstrap() {
         theme_accent_deep: preset.theme_accent_deep,
         theme_bg: preset.theme_bg,
         theme_hero_accent: preset.theme_hero_accent,
+        qris_account_name: `${preset.store_name} Studio`,
+      });
+    } else if (
+      preset.site_slug === 'ecomflorist4' &&
+      (String(existingSet.store_name || '').includes('?') || String(existingSet.store_tagline || '').includes('?'))
+    ) {
+      await existingSet.update({
+        store_name: preset.store_name,
+        store_tagline: preset.store_tagline,
         qris_account_name: `${preset.store_name} Studio`,
       });
     }
