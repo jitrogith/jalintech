@@ -13,6 +13,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout hosting repository
@@ -24,6 +25,8 @@ jobs:
           date -u +"Deployed at %Y-%m-%dT%H:%M:%SZ" > tmp/restart.txt
 
       - name: Upload to Rumahweb public_html/jalintech.com via FTPS
+        id: ftps_upload
+        continue-on-error: true
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -31,7 +34,33 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps
           port: 21
-          timeout: 120000
+          timeout: 300000
+          dangerous-clean-slate: false
+          local-dir: ./
+          server-dir: ./
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            .cpanel.yml
+            .env
+            .htaccess
+            node_modules/**
+            uploads/**
+            private_uploads/**
+            *.zip
+
+      - name: Retry FTPS upload once on transient control socket timeout
+        if: steps.ftps_upload.outcome == 'failure'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          timeout: 300000
+          dangerous-clean-slate: false
           local-dir: ./
           server-dir: ./
           exclude: |
