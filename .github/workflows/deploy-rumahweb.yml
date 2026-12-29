@@ -33,7 +33,7 @@ jobs:
           port: 21
           timeout: 120000
           local-dir: ./
-          server-dir: /public_html/jalintech.com/
+          server-dir: ./
           exclude: |
             **/.git*
             **/.git*/**
