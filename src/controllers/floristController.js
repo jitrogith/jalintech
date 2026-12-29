@@ -118,9 +118,13 @@ function serializeProduct(p) {
     images: imgs,
     primary_image: imgs[0] || '/assets/ecomflorist1/prod-blush-roses.jpg',
     category_name: raw.category?.name || null,
+    category_name_id: raw.category?.name_id || raw.category?.name || null,
     category_slug: raw.category?.slug || null,
     occasion_name: raw.occasion?.name || null,
+    occasion_name_id: raw.occasion?.name_id || raw.occasion?.name || null,
     occasion_slug: raw.occasion?.slug || null,
+    name_id: raw.name_id || raw.name,
+    description_id: raw.description_id || raw.description,
   };
 }
 
@@ -187,7 +191,9 @@ async function listProducts(req, res, next) {
     if (q) {
       where[Op.or] = [
         { name: { [Op.like]: `%${String(q).trim()}%` } },
+        { name_id: { [Op.like]: `%${String(q).trim()}%` } },
         { description: { [Op.like]: `%${String(q).trim()}%` } },
+        { description_id: { [Op.like]: `%${String(q).trim()}%` } },
       ];
     }
 
@@ -458,7 +464,7 @@ async function placeOrder(req, res, next) {
       const imgs = parseImages(product.images_json);
       lineItems.push({
         product_id: product.id,
-        product_name: product.name,
+        product_name: product.name_id && product.name_id !== product.name ? `${product.name_id} (${product.name})` : product.name,
         product_image: imgs[0] || '/assets/ecomflorist1/prod-blush-roses.jpg',
         unit_price: unitPrice,
         quantity: qty,
@@ -702,13 +708,16 @@ async function adminUpdateSettings(req, res, next) {
       'hero_badge', 'hero_title', 'hero_title_accent', 'hero_subtitle',
       'qris_account_name', 'payment_instructions', 'delivery_fee', 'free_delivery_min',
       'min_lead_days', 'max_advance_days', 'instagram_url', 'tiktok_url', 'facebook_url',
-      'ga_measurement_id', 'gsc_verification', 'seo_description',
+      'ga_measurement_id', 'gsc_verification', 'seo_description', 'social_links_json',
     ];
     const patch = {};
     for (const f of fields) {
       if (req.body[f] !== undefined) {
         patch[f] = f === 'whatsapp_number' || f === 'store_phone' ? normalizePhone(req.body[f]) : req.body[f];
       }
+    }
+    if (req.body.show_social_media !== undefined) {
+      patch.show_social_media = req.body.show_social_media === 'true' || req.body.show_social_media === true || req.body.show_social_media === '1';
     }
     if (req.files?.qris_image?.[0]) {
       patch.qris_image = `/uploads/florist/${req.files.qris_image[0].filename}`;
@@ -737,8 +746,9 @@ async function adminListProducts(_req, res, next) {
 
 async function adminCreateProduct(req, res, next) {
   try {
-    const name = String(req.body.name || '').trim();
-    if (!name) return res.status(400).json({ success: false, message: 'Product name required.' });
+    const name = String(req.body.name || req.body.name_id || '').trim();
+    const nameId = String(req.body.name_id || name).trim();
+    if (!name) return res.status(400).json({ success: false, message: 'Nama produk wajib diisi.' });
     let slug = slugify(name);
     if (await FloristProduct.count({ where: { slug } })) slug = `${slug}-${Date.now()}`;
 
@@ -747,8 +757,10 @@ async function adminCreateProduct(req, res, next) {
       category_id: Number(req.body.category_id),
       occasion_id: req.body.occasion_id ? Number(req.body.occasion_id) : null,
       name,
+      name_id: nameId,
       slug,
-      description: req.body.description || '',
+      description: req.body.description || req.body.description_id || '',
+      description_id: req.body.description_id || req.body.description || '',
       price: Number(req.body.price || 0),
       stock: Number(req.body.stock || 0),
       images_json: uploaded.length > 0 ? uploaded : ['/assets/ecomflorist1/prod-blush-roses.jpg'],
@@ -776,7 +788,9 @@ async function adminUpdateProduct(req, res, next) {
       category_id: req.body.category_id ? Number(req.body.category_id) : row.category_id,
       occasion_id: req.body.occasion_id === '' ? null : (req.body.occasion_id ? Number(req.body.occasion_id) : row.occasion_id),
       name: req.body.name !== undefined ? String(req.body.name).trim() : row.name,
+      name_id: req.body.name_id !== undefined ? String(req.body.name_id).trim() : row.name_id,
       description: req.body.description !== undefined ? req.body.description : row.description,
+      description_id: req.body.description_id !== undefined ? req.body.description_id : row.description_id,
       price: req.body.price !== undefined ? Number(req.body.price) : row.price,
       stock: req.body.stock !== undefined ? Number(req.body.stock) : row.stock,
       images_json: nextImgs,
@@ -811,14 +825,16 @@ async function adminListCategories(_req, res, next) {
 
 async function adminCreateCategory(req, res, next) {
   try {
-    const name = String(req.body.name || '').trim();
+    const name = String(req.body.name || req.body.name_id || '').trim();
     let slug = slugify(name);
     if (await FloristCategory.count({ where: { slug } })) slug = `${slug}-${Date.now()}`;
     const row = await FloristCategory.create({
       name,
+      name_id: String(req.body.name_id || name).trim(),
       slug,
       type: req.body.type === 'occasion' ? 'occasion' : 'category',
       description: req.body.description || '',
+      description_id: req.body.description_id || req.body.description || '',
       sort_order: Number(req.body.sort_order || 0),
       is_active: req.body.is_active !== 'false' && req.body.is_active !== false,
       image_url: req.file ? `/uploads/florist/${req.file.filename}` : '/assets/ecomflorist1/prod-blush-roses.jpg',

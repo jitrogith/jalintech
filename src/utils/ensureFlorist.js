@@ -1,3 +1,4 @@
+const { DataTypes } = require('sequelize');
 const {
   sequelize,
   Category,
@@ -19,8 +20,86 @@ const {
 
 let initPromise = null;
 
+const DEFAULT_SOCIAL_LINKS = {
+  youtube: { enabled: true, url: 'https://youtube.com/@bloomandco.id' },
+  instagram: { enabled: true, url: 'https://instagram.com/bloomandco.id' },
+  facebook: { enabled: true, url: 'https://facebook.com/bloomandco.id' },
+  tiktok: { enabled: true, url: 'https://tiktok.com/@bloomandco.id' },
+  threads: { enabled: false, url: '' },
+  pinterest: { enabled: false, url: '' },
+  discord: { enabled: false, url: '' },
+  x: { enabled: false, url: '' },
+  linkedin: { enabled: false, url: '' },
+};
+
+const CAT_ID_MAP = {
+  bouquets: { name_id: 'Buket Bunga', description_id: 'Buket musiman dirangkai tangan segar setiap pagi.' },
+  roses: { name_id: 'Bunga Mawar', description_id: 'Mawar tangkai panjang bertekstur lembut dengan warna romantis.' },
+  plants: { name_id: 'Tanaman Hias', description_id: 'Tanaman hias indoor dan anggrek dalam pot keramik elegan.' },
+  'gift-boxes': { name_id: 'Kotak Hadiah', description_id: 'Kotak beludru khas dan kotak bunga kenangan eksklusif.' },
+  lilies: { name_id: 'Bunga Lili', description_id: 'Lili oriental putih yang harum dan rangkaian keranjang tenang.' },
+  tulips: { name_id: 'Bunga Tulip', description_id: 'Tulip Belanda warna pastel impor berbalut kertas linen krem.' },
+  birthday: { name_id: 'Ulang Tahun', description_id: 'Rangkaian ceria agar momen ulang tahun semakin berkesan.' },
+  anniversary: { name_id: 'Hari Jadi', description_id: 'Mawar romantis abadi untuk merayakan setiap momen bersama.' },
+  congratulations: { name_id: 'Ucapan Selamat', description_id: 'Rayakan promosi, wisuda, dan pembukaan usaha baru.' },
+  'new-baby': { name_id: 'Kelahiran Bayi', description_id: 'Nuansa pastel lembut menyambut kehadiran sang buah hati.' },
+  sympathy: { name_id: 'Duka Cita', description_id: 'Rangkaian putih anggun untuk menyampaikan rasa belasungkawa.' },
+  'love-romance': { name_id: 'Cinta & Romantis', description_id: 'Ungkapkan isi hati dengan mawar taman dan anggrek pilihan.' },
+};
+
+const PROD_ID_MAP = {
+  'blush-pink-rose-hatbox': {
+    name_id: 'Kotak Topi Mawar Merah Muda',
+    description_id: 'Rangkaian kubah romantis berisi 24 mawar taman merah muda lembut dan peach pucat di dalam kotak beludru khas kami. Dilengkapi kartu ucapan pita gratis.',
+  },
+  'red-rose-luxury-bouquet': {
+    name_id: 'Buket Mewah Mawar Merah',
+    description_id: 'Dua puluh empat mawar merah tua bertekstur beludru dirangkai rapat dalam vas kaca silinder bening dengan pita satin burgundy.',
+  },
+  'white-lily-basket': {
+    name_id: 'Keranjang Lili Putih',
+    description_id: 'Lili oriental putih yang mekar anggun, mawar gading, dan daun kayu putih hijau sage dalam keranjang anyaman rotan alami.',
+  },
+  'champagne-celebration-vase': {
+    name_id: 'Vas Perayaan Champagne',
+    description_id: 'Mawar warna champagne, peach, dan krem mentega berpadu dengan aksen eukaliptus dalam vas kaca beralur dengan pita satin emas.',
+  },
+  'orchid-elegance-ceramic': {
+    name_id: 'Anggrek Elegan Keramik',
+    description_id: 'Anggrek bulan merah muda lembut dan putih salju dalam pot keramik gading beralur dengan alas lumut. Tahan mekar hingga 6-10 minggu di dalam ruangan.',
+  },
+  'premium-blush-gift-box': {
+    name_id: 'Kotak Hadiah Blush Premium',
+    description_id: 'Kotak hadiah eksklusif penuh mawar taman krem dan merah muda lembut dengan pita satin lebar. Cantik sebagai pajangan tanpa perlu vas tambahan.',
+  },
+  'pastel-tulip-linen-wrap': {
+    name_id: 'Buket Tulip Pastel Linen',
+    description_id: 'Lima belas tulip Belanda impor warna merah muda, peach, dan gading dibungkus kertas linen krem bertekstur dengan pita sutra hijau sage.',
+  },
+  'welcome-baby-blue-hatbox': {
+    name_id: 'Kotak Hadiah Bayi Biru',
+    description_id: 'Hydrangea biru muda, mawar semprot krem, dan lisianthus putih dalam kotak bundar biru langit dengan boneka beruang kecil yang manis.',
+  },
+  'serene-white-sympathy-vase': {
+    name_id: 'Vas Duka Cita Putih Tenang',
+    description_id: 'Rangkaian penuh penghormatan berisi lili calla putih, mawar gading, krisan putih, dan daun eukaliptus dalam vas keramik putih tinggi.',
+  },
+  'green-serenity-indoor-plant': {
+    name_id: 'Tanaman Hias Hijau Serenity',
+    description_id: 'Tanaman indoor Calathea yang sehat dan rimbun dalam pot keramik krem minimalis bertabur kerikil halus. Hadiah tahan lama untuk rumah atau kantor.',
+  },
+};
+
+async function ensureColumn(tableName, colName, definition) {
+  const qi = sequelize.getQueryInterface();
+  const desc = await qi.describeTable(tableName);
+  if (!desc[colName]) {
+    await qi.addColumn(tableName, colName, definition);
+  }
+}
+
 async function runBootstrap() {
-  // 1. Ensure all florist_* tables exist (creates ONLY missing tables, never drops/alters existing ones)
+  // 1. Ensure all florist_* tables exist
   const orderedModels = [
     FloristSetting,
     FloristCategory,
@@ -39,6 +118,14 @@ async function runBootstrap() {
     await model.sync();
   }
 
+  // 1b. Safely add bilingual & social media columns on existing deployments
+  await ensureColumn('florist_settings', 'show_social_media', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true });
+  await ensureColumn('florist_settings', 'social_links_json', { type: DataTypes.TEXT, allowNull: true });
+  await ensureColumn('florist_categories', 'name_id', { type: DataTypes.STRING(120), allowNull: true });
+  await ensureColumn('florist_categories', 'description_id', { type: DataTypes.TEXT, allowNull: true });
+  await ensureColumn('florist_products', 'name_id', { type: DataTypes.STRING(180), allowNull: true });
+  await ensureColumn('florist_products', 'description_id', { type: DataTypes.TEXT, allowNull: true });
+
   // 2. Settings (single row)
   if ((await FloristSetting.count()) === 0) {
     await FloristSetting.create({
@@ -49,18 +136,18 @@ async function runBootstrap() {
       store_phone: '6281234567890',
       whatsapp_number: '6281234567890',
       store_email: 'hello@bloomandco.id',
-      store_hours: 'Mon - Sun: 08:00 - 20:00 WIB',
+      store_hours: 'Senin - Minggu: 08:00 - 20:00 WIB',
       currency_symbol: 'Rp',
-      announcement_text: 'Free Delivery on orders over Rp 500.000',
-      hero_badge: 'FRESH FLOWERS, MADE WITH LOVE',
-      hero_title: 'Make Every Moment',
-      hero_title_accent: 'Bloom Beautifully',
+      announcement_text: 'Gratis Ongkir untuk pesanan di atas Rp 500.000',
+      hero_badge: 'BUNGA SEGAR, DIRANGKAI DENGAN CINTA',
+      hero_title: 'Jadikan Setiap Momen',
+      hero_title_accent: 'Mekar Lebih Indah',
       hero_subtitle:
-        'Send love, happiness, and unforgettable memories through beautiful flower arrangements.',
+        'Kirimkan cinta, kebahagiaan, dan kenangan tak terlupakan melalui rangkaian bunga terbaik kami.',
       qris_image: '/assets/ecomflorist1/sample-qris.png',
       qris_account_name: 'Bloom & Co. Florist Studio',
       payment_instructions:
-        '1. Open any banking app or e-wallet (GoPay, OVO, DANA, ShopeePay, BCA, Mandiri, BRI).\n2. Scan the QRIS code above and enter the EXACT total amount shown.\n3. Complete the payment and take a screenshot of the receipt.\n4. Upload your payment proof below so our owner can verify it manually.',
+        '1. Buka aplikasi bank atau e-wallet (GoPay, OVO, DANA, ShopeePay, BCA, Mandiri, BRI).\n2. Scan kode QRIS di atas dan masukkan NOMINAL PERSIS sesuai total pesanan.\n3. Selesaikan pembayaran lalu simpan screenshot bukti bayar.\n4. Unggah bukti pembayaran di bawah ini agar pemilik toko memverifikasi secara manual.',
       delivery_fee: 25000,
       free_delivery_min: 500000,
       min_lead_days: 0,
@@ -68,14 +155,25 @@ async function runBootstrap() {
       instagram_url: 'https://instagram.com/bloomandco.id',
       tiktok_url: 'https://tiktok.com/@bloomandco.id',
       facebook_url: 'https://facebook.com/bloomandco.id',
+      show_social_media: true,
+      social_links_json: JSON.stringify(DEFAULT_SOCIAL_LINKS),
       ga_measurement_id: '',
       gsc_verification: '',
       seo_description:
-        'Fresh handcrafted flower bouquets, luxury hatboxes, roses, orchids, and curated floral gifts with scheduled delivery and QRIS payment.',
+        'Rangkaian buket bunga segar, kotak mawar mewah, lili, tulip, anggrek, dan hampers bunga dengan jadwal pengiriman fleksibel dan pembayaran QRIS.',
     });
+  } else {
+    const s = await FloristSetting.findOne();
+    if (s && !s.social_links_json) {
+      const merged = { ...DEFAULT_SOCIAL_LINKS };
+      if (s.instagram_url) merged.instagram = { enabled: true, url: s.instagram_url };
+      if (s.tiktok_url) merged.tiktok = { enabled: true, url: s.tiktok_url };
+      if (s.facebook_url) merged.facebook = { enabled: true, url: s.facebook_url };
+      await s.update({ show_social_media: true, social_links_json: JSON.stringify(merged) });
+    }
   }
 
-  // 3. Categories & Occasions
+  // 3. Categories & Occasions + ID backfill
   const cats = [
     { name: 'Bouquets', slug: 'bouquets', description: 'Hand-tied seasonal bouquets crafted fresh every morning.', image_url: '/assets/ecomflorist1/prod-blush-roses.jpg', type: 'category', sort_order: 1 },
     { name: 'Roses', slug: 'roses', description: 'Velvety long-stem and garden roses in romantic shades.', image_url: '/assets/ecomflorist1/prod-red-roses.jpg', type: 'category', sort_order: 2 },
@@ -91,13 +189,17 @@ async function runBootstrap() {
     { name: 'Love & Romance', slug: 'love-romance', description: 'Speak from the heart with lush garden roses and orchids.', image_url: '/assets/ecomflorist1/prod-gift-box.jpg', type: 'occasion', sort_order: 6 },
   ];
   for (const c of cats) {
-    await FloristCategory.findOrCreate({
+    const idMeta = CAT_ID_MAP[c.slug] || {};
+    const [row] = await FloristCategory.findOrCreate({
       where: { slug: c.slug },
-      defaults: { ...c, is_active: true },
+      defaults: { ...c, ...idMeta, is_active: true },
     });
+    if (!row.name_id && idMeta.name_id) {
+      await row.update({ name_id: idMeta.name_id, description_id: idMeta.description_id });
+    }
   }
 
-  // 4. Products (only seed if empty so admin deletions stay deleted)
+  // 4. Products (seed if empty, backfill ID translations if null)
   if ((await FloristProduct.count()) === 0) {
     const catRows = await FloristCategory.findAll();
     const catId = Object.fromEntries(catRows.map((r) => [r.slug, r.id]));
@@ -244,19 +346,28 @@ async function runBootstrap() {
       },
     ];
     for (const p of products) {
+      const idMeta = PROD_ID_MAP[p.slug] || {};
       await FloristProduct.findOrCreate({
         where: { slug: p.slug },
-        defaults: { ...p, is_available: true, is_active: true },
+        defaults: { ...p, ...idMeta, is_available: true, is_active: true },
       });
+    }
+  } else {
+    const existingProducts = await FloristProduct.findAll();
+    for (const p of existingProducts) {
+      const idMeta = PROD_ID_MAP[p.slug];
+      if (idMeta && !p.name_id) {
+        await p.update({ name_id: idMeta.name_id, description_id: idMeta.description_id });
+      }
     }
   }
 
   // 5. Delivery time slots
   if ((await FloristDeliverySlot.count()) === 0) {
     await FloristDeliverySlot.bulkCreate([
-      { slot_label: 'Morning (09:00 - 12:00)', start_time: '09:00', end_time: '12:00', max_capacity: 6, is_active: true },
-      { slot_label: 'Afternoon (13:00 - 16:00)', start_time: '13:00', end_time: '16:00', max_capacity: 6, is_active: true },
-      { slot_label: 'Evening (16:00 - 19:00)', start_time: '16:00', end_time: '19:00', max_capacity: 4, is_active: true },
+      { slot_label: 'Pagi / Morning (09:00 - 12:00)', start_time: '09:00', end_time: '12:00', max_capacity: 6, is_active: true },
+      { slot_label: 'Siang / Afternoon (13:00 - 16:00)', start_time: '13:00', end_time: '16:00', max_capacity: 6, is_active: true },
+      { slot_label: 'Sore / Evening (16:00 - 19:00)', start_time: '16:00', end_time: '19:00', max_capacity: 4, is_active: true },
     ]);
   }
 
@@ -265,16 +376,16 @@ async function runBootstrap() {
     const holiday = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
     await FloristBlockedDate.findOrCreate({
       where: { blocked_date: holiday },
-      defaults: { reason: 'Monthly Studio Maintenance Day' },
+      defaults: { reason: 'Hari Perawatan Studio Bulanan' },
     });
   }
 
   // 7. Testimonials
   if ((await FloristTestimonial.count()) === 0) {
     await FloristTestimonial.bulkCreate([
-      { customer_name: 'Clarissa Tan', occasion: 'Birthday Bouquet', quote: 'The Blush Pink Rose Hatbox arrived fresh and right on schedule. Seeing the delivery proof photo on my order page made the surprise so reassuring!', rating: 5, is_active: true },
-      { customer_name: 'Dimas Pratama', occasion: 'Anniversary Roses', quote: 'Ordered two weeks in advance and paid easily via QRIS. My wife said they were the most fragrant roses she has ever received.', rating: 5, is_active: true },
-      { customer_name: 'Nadia Kusuma', occasion: 'New Baby Gift', quote: 'Bloom & Co. handled the gift card and ribbon with so much care. Effortless WhatsApp communication and genuinely premium quality.', rating: 5, is_active: true },
+      { customer_name: 'Clarissa Tan', occasion: 'Buket Ulang Tahun / Birthday', quote: 'Kotak mawar merah mudanya tiba segar tepat waktu. Melihat foto bukti pengiriman langsung di halaman pesanan bikin hati tenang!', rating: 5, is_active: true },
+      { customer_name: 'Dimas Pratama', occasion: 'Mawar Hari Jadi / Anniversary', quote: 'Pesan dua minggu sebelumnya dan bayar mudah via QRIS. Istri saya bilang ini mawar paling harum yang pernah ia terima.', rating: 5, is_active: true },
+      { customer_name: 'Nadia Kusuma', occasion: 'Hadiah Bayi / New Baby', quote: 'Bloom & Co. merapikan kartu ucapan dan pita dengan sangat teliti. Komunikasi WhatsApp cepat dan kualitasnya benar-benar premium.', rating: 5, is_active: true },
     ]);
   }
 
@@ -290,15 +401,15 @@ async function runBootstrap() {
         name: 'ecomflorist1',
         slug: 'ecomflorist1',
         short_description:
-          'Website toko bunga online single-store lengkap dengan katalog buket, penjadwalan tanggal & slot kirim, pembayaran QRIS + upload bukti bayar, tracking order, foto bukti kirim, integrasi WhatsApp, dan dashboard admin pemilik.',
+          'Website toko bunga online single-store dwibahasa (ID/EN) lengkap dengan katalog buket, penjadwalan tanggal & slot kirim, pembayaran QRIS + upload bukti bayar, tracking order, foto bukti kirim, sosial media, WhatsApp, dan admin dashboard.',
         full_description:
-          'Dirancang khusus untuk bisnis florist independen (single-store, bukan marketplace). Pelanggan dapat menjelajahi buket & hampers bunga, registrasi/login cepat dengan nomor HP, memilih tanggal & slot pengiriman beberapa minggu ke depan, membayar lewat QRIS dan mengunggah bukti pembayaran, memantau status order 6 tahap, melihat foto bukti pengiriman dari pemilik, serta menghubungi studio via WhatsApp.',
+          'Dirancang khusus untuk bisnis florist independen (single-store, bukan marketplace) dengan dukungan dwibahasa Indonesia (default) dan Inggris. Pelanggan dapat menjelajahi buket & hampers bunga, registrasi/login cepat dengan nomor HP, memilih tanggal & slot pengiriman beberapa minggu ke depan, membayar lewat QRIS dan mengunggah bukti pembayaran, memantau status order 6 tahap, melihat foto bukti pengiriman dari pemilik, serta menghubungi studio via WhatsApp.',
         starting_price: 599000,
         demo_route: '/demo/ecomflorist1',
         cover_image: '/assets/ecomflorist1/hero-banner.jpg',
-        tech_stack: ['React', 'Tailwind CSS', 'Express.js REST API', 'QRIS Payment Proof', 'MySQL Admin Dashboard'],
+        tech_stack: ['React', 'Tailwind CSS', 'Express.js REST API', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
         pages_included: [
-          'Homepage & Best Sellers',
+          'Homepage & Best Sellers (ID/EN)',
           'Katalog Filter & Detail Produk',
           'Keranjang & Booking Jadwal Kirim',
           'Pembayaran QRIS & Upload Bukti',
@@ -312,11 +423,11 @@ async function runBootstrap() {
       });
 
       const feats = [
-        'Katalog bunga elegan, filter kategori/occasion & keranjang belanja dinamis',
+        'Dwibahasa Indonesia (default) & Inggris (ID | EN) termasuk nama & deskripsi bunga',
         'Booking jadwal kirim masa depan dengan batas kapasitas slot & tanggal libur toko',
         'Pembayaran QRIS manual dengan upload & verifikasi bukti bayar oleh pemilik',
-        'Tracking 6 status, upload foto bukti kirim & integrasi WhatsApp pre-filled',
-        'Panel admin owner lengkap dengan kalender booking, laporan penjualan & export CSV',
+        'Tracking 6 status, upload foto bukti kirim, sosial media resmi & WhatsApp pre-filled',
+        'Panel admin Bahasa Indonesia dengan nama produk ID (EN), kalender & export CSV',
       ];
       for (let i = 0; i < feats.length; i++) {
         await TemplateFeature.create({ template_id: created.id, feature_text: feats[i], sort_order: i });
@@ -324,13 +435,13 @@ async function runBootstrap() {
     }
   }
 
-  console.log('[Florist] Schema & seed data verified automatically.');
+  console.log('[Florist] Schema, bilingual fields & social media verified automatically.');
 }
 
 function ensureFloristReady() {
   if (!initPromise) {
     initPromise = runBootstrap().catch((err) => {
-      initPromise = null; // Allow retry on next request if transient DB glitch
+      initPromise = null;
       throw err;
     });
   }
