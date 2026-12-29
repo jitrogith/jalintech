@@ -29,6 +29,16 @@ const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
 const showroomCtrl = require('../controllers/showroomController');
 const serviceAcCtrl = require('../controllers/serviceAcController');
 const floristCtrl = require('../controllers/floristController');
+const { ensureFloristReady } = require('../utils/ensureFlorist');
+
+const floristReadyMiddleware = async (_req, _res, next) => {
+  try {
+    await ensureFloristReady();
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
 const adminRoutes = require('./adminRoutes');
 
 const router = express.Router();
@@ -100,6 +110,7 @@ router.get('/serviceac', serviceAcCtrl.getPublicBundle);
 router.get('/serviceac/:subdomain', serviceAcCtrl.getPublicBundle);
 
 // EcomFlorist1 Public Storefront & Customer Auth / Orders
+router.use('/florist', floristReadyMiddleware);
 router.get('/florist/bundle', floristCtrl.getPublicBundle);
 router.get('/florist/products', floristCtrl.listProducts);
 router.get('/florist/products/:slug', floristCtrl.getProductBySlug);

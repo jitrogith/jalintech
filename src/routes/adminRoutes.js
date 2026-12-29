@@ -25,6 +25,16 @@ const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
 const showroomCtrl = require('../controllers/showroomController');
 const serviceAcCtrl = require('../controllers/serviceAcController');
 const floristCtrl = require('../controllers/floristController');
+const { ensureFloristReady } = require('../utils/ensureFlorist');
+
+const floristReadyMiddleware = async (_req, _res, next) => {
+  try {
+    await ensureFloristReady();
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
 
 const router = express.Router();
 
@@ -181,6 +191,7 @@ router.put('/serviceac/requests/:id', serviceAcCtrl.updateRequestAdmin);
 router.delete('/serviceac/requests/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteRequestAdmin);
 
 // EcomFlorist1 Owner Admin Management
+router.use('/florist', floristReadyMiddleware);
 router.get('/florist/overview', floristCtrl.adminOverview);
 router.get('/florist/settings', floristCtrl.adminGetSettings);
 router.put(

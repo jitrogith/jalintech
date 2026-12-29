@@ -2,7 +2,7 @@
 deployment:
   tasks:
     - export DEPLOYPATH=$HOME/public_html/jalintech.com
-    - /bin/mkdir -p $DEPLOYPATH/src $DEPLOYPATH/public_web $DEPLOYPATH/uploads/templates $DEPLOYPATH/uploads/portfolio $DEPLOYPATH/uploads/settings $DEPLOYPATH/uploads/client-websites $DEPLOYPATH/uploads/showroom $DEPLOYPATH/tmp
+    - /bin/mkdir -p $DEPLOYPATH/src $DEPLOYPATH/public_web $DEPLOYPATH/uploads/templates $DEPLOYPATH/uploads/portfolio $DEPLOYPATH/uploads/settings $DEPLOYPATH/uploads/client-websites $DEPLOYPATH/uploads/showroom $DEPLOYPATH/uploads/serviceac $DEPLOYPATH/uploads/florist $DEPLOYPATH/private_uploads/florist/payments $DEPLOYPATH/private_uploads/florist/deliveries $DEPLOYPATH/tmp
     - /bin/cp -R src/. $DEPLOYPATH/src/
     - /bin/cp -R public_web/. $DEPLOYPATH/public_web/
     - /bin/cp package.json $DEPLOYPATH/package.json
