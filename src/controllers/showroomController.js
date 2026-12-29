@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { Op } = require('sequelize');
+const { Op, fn, col, where: sequelizeWhere } = require('sequelize');
 const { ClientWebsite, Category, CarBrand, CarModel, CarListing } = require('../models');
 const { ok, fail } = require('../utils/apiResponse');
 
@@ -146,7 +146,7 @@ async function getPublicShowroom(req, res, next) {
       CarListing.findAll({
         where: { is_published: true },
         include: [
-          { model: CarBrand, as: 'brand', attributes: ['id', 'name', 'origin'] },
+          { model: CarBrand, as: 'brand', attributes: ['id', 'name'] },
           { model: CarModel, as: 'model', attributes: ['id', 'name', 'body_type'] },
         ],
         order: [
@@ -303,19 +303,19 @@ async function listBrandsAdmin(_req, res, next) {
 async function createBrand(req, res, next) {
   try {
     const name = String(req.body.name || '').trim();
-    const origin = String(req.body.origin || 'Umum').trim() || 'Umum';
     if (name.length < 2) {
       return fail(res, 'Nama merek minimal 2 karakter', 400);
     }
 
-    const existing = await CarBrand.findOne({ where: { name } });
+    const existing = await CarBrand.findOne({
+      where: sequelizeWhere(fn('LOWER', col('name')), name.toLowerCase()),
+    });
     if (existing) {
-      return fail(res, `Merek "${name}" sudah terdaftar`, 409);
+      return fail(res, `Merek "${existing.name}" sudah terdaftar (tidak boleh duplikat)`, 409);
     }
 
     const brand = await CarBrand.create({
       name,
-      origin,
       is_active: parseBool(req.body.is_active, true),
       sort_order: Number(req.body.sort_order || 0),
     });
@@ -335,18 +335,22 @@ async function updateBrand(req, res, next) {
     if (!brand) return fail(res, 'Merek tidak ditemukan', 404);
 
     const name = req.body.name !== undefined ? String(req.body.name).trim() : brand.name;
-    const origin =
-      req.body.origin !== undefined ? String(req.body.origin).trim() || 'Umum' : brand.origin;
     if (name.length < 2) return fail(res, 'Nama merek minimal 2 karakter', 400);
 
     const duplicate = await CarBrand.findOne({
-      where: { name, id: { [Op.ne]: brand.id } },
+      where: {
+        [Op.and]: [
+          sequelizeWhere(fn('LOWER', col('name')), name.toLowerCase()),
+          { id: { [Op.ne]: brand.id } },
+        ],
+      },
     });
-    if (duplicate) return fail(res, `Merek "${name}" sudah terdaftar`, 409);
+    if (duplicate) {
+      return fail(res, `Merek "${duplicate.name}" sudah terdaftar (tidak boleh duplikat)`, 409);
+    }
 
     await brand.update({
       name,
-      origin,
       is_active:
         req.body.is_active !== undefined ? parseBool(req.body.is_active, brand.is_active) : brand.is_active,
       sort_order:
@@ -471,7 +475,7 @@ async function deleteModel(req, res, next) {
 // ADMIN: CAR LISTINGS CRUD
 // ==========================================
 const listingIncludes = [
-  { model: CarBrand, as: 'brand', attributes: ['id', 'name', 'origin'] },
+  { model: CarBrand, as: 'brand', attributes: ['id', 'name'] },
   { model: CarModel, as: 'model', attributes: ['id', 'name', 'body_type'] },
 ];
 
@@ -490,18 +494,9 @@ async function listListingsAdmin(req, res, next) {
       ];
     }
 
-    const brandInclude = {
-      model: CarBrand,
-      as: 'brand',
-      attributes: ['id', 'name', 'origin'],
-      ...(req.query.origin && req.query.origin !== 'all'
-        ? { where: { origin: req.query.origin }, required: true }
-        : {}),
-    };
-
     const items = await CarListing.findAll({
       where,
-      include: [brandInclude, listingIncludes[1]],
+      include: listingIncludes,
       order: [
         ['sort_order', 'ASC'],
         ['created_at', 'DESC'],

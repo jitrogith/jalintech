@@ -27,9 +27,9 @@ module.exports = {
         address: 'Jl. Sultan Iskandar Muda No. 88, Arteri Pondok Indah, Jakarta Selatan 12240',
         email: 'sales@carshowroom.jalintech.com',
         phone: '081234567890',
-        tagline: 'Showroom Mobil Bekas Berkualitas — Jepang & Eropa Bergaransi',
+        tagline: 'Showroom Mobil Bekas Berkualitas — Pilihan Multi-Merek Bergaransi',
         description:
-          'Pilihan mobil bekas premium dan harian dari merek ternama Jepang dan Eropa. Lulus inspeksi 160 titik, bebas tabrak & banjir, surat resmi terjamin, siap test drive dan pembiayaan kredit fleksibel.',
+          'Pilihan lengkap mobil bekas berkualitas dari berbagai merek favorit seperti Toyota, Suzuki, Mitsubishi, Honda, Mazda, BMW, Mercedes-Benz, hingga Volkswagen. Lulus inspeksi 160 titik, bebas tabrak & banjir, surat resmi terjamin.',
         is_published: true,
         created_at: new Date(),
         updated_at: new Date(),

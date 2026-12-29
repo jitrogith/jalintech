@@ -24,10 +24,10 @@ module.exports = {
         name: 'AutoPrime Car Showroom',
         slug,
         short_description:
-          'Website showroom mobil bekas Jepang & Eropa lengkap dengan katalog berfilter merek/tipe, detail spesifikasi unit, simulasi kredit interaktif, peta lokasi, dan tombol WhatsApp langsung ke sales.',
+          'Website showroom mobil bekas multi-merek (Toyota, Suzuki, Mitsubishi, Honda, BMW, dll.) lengkap dengan filter merek/tipe, detail spesifikasi unit, simulasi kredit, peta lokasi, dan tombol WhatsApp langsung.',
         full_description:
-          'Dirancang khusus untuk showroom dan dealer mobil bekas modern (merek Jepang & Eropa). Dilengkapi filter asal pabrikan, merek, dan model dinamis, modal detail spesifikasi lengkap, kalkulator simulasi kredit interaktif yang terhubung ke WhatsApp sales, embed peta lokasi showroom, serta halaman admin dinamis untuk CRUD merek, tipe mobil, stok unit, logo, dan jargon showroom.',
-        starting_price: 4500000,
+          'Dirancang khusus untuk showroom dan dealer mobil bekas modern lintas merek seperti Toyota, Suzuki, Mitsubishi, Honda, Mazda, BMW, Mercedes-Benz, dan lainnya. Dilengkapi klasifikasi per merek, filter tipe/model & bodi dinamis, modal detail spesifikasi lengkap, kalkulator simulasi kredit interaktif yang terhubung ke WhatsApp sales, embed peta lokasi showroom, serta halaman admin mandiri.',
+        starting_price: 599000,
         demo_route: '/demo/carshowroom',
         cover_image: '/assets/carshowroom/hero-showroom.jpg',
         tech_stack: JSON.stringify([
@@ -38,8 +38,8 @@ module.exports = {
           'MySQL Admin CRUD',
         ]),
         pages_included: JSON.stringify([
-          'Showroom Hero & Shortcut Merek',
-          'Katalog Mobil Jepang & Eropa',
+          'Showroom Hero & Pilihan Merek',
+          'Katalog Mobil per Merek & Tipe',
           'Modal Detail & Spek Unit',
           'Simulasi Kredit Interaktif',
           'Peta Lokasi & Kontak WA Sales',
@@ -65,7 +65,7 @@ module.exports = {
       await queryInterface.bulkInsert('template_features', [
         {
           template_id: created.id,
-          feature_text: 'Filter merek & model mobil terkenal Jepang dan Eropa',
+          feature_text: 'Filter merek & model mobil pilihan (Toyota, Suzuki, Mitsubishi, BMW, dll.)',
           sort_order: 0,
           created_at: new Date(),
           updated_at: new Date(),

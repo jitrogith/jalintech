@@ -1,28 +1,29 @@
 'use strict';
 
 const DEFAULT_CUSTOM_CONFIG = {
-  header_jargon: 'Used Car Showroom • Jepang & Eropa',
+  header_jargon: 'Used Car Showroom • Multi-Brand Pilihan',
   hero_badge: 'Inspeksi 160 Titik • Bebas Tabrak & Banjir',
-  hero_title: 'Showroom Mobil Bekas Jepang & Eropa Terpercaya',
+  hero_title: 'Showroom Mobil Bekas Pilihan Multi-Merek Terpercaya',
   business_hours: 'Buka Setiap Hari: 09.00 – 18.00 WIB',
   maps_embed_url: '',
   hero_image_url: '/assets/carshowroom/hero-showroom.jpg',
   stat_1_title: '160 Titik',
   stat_1_label: 'Lulus Uji Inspeksi',
-  stat_2_title: 'Jepang & Eropa',
-  stat_2_label: 'Merek Ternama',
+  stat_2_title: 'Multi-Merek',
+  stat_2_label: 'Toyota, Suzuki, BMW & lainnya',
   stat_3_title: 'DP Ringan',
   stat_3_label: 'Proses Kredit Cepat',
 };
 
 const SEED_BRANDS = [
-  { name: 'Toyota', origin: 'Jepang', sort_order: 1 },
-  { name: 'Honda', origin: 'Jepang', sort_order: 2 },
-  { name: 'Mazda', origin: 'Jepang', sort_order: 3 },
-  { name: 'Mitsubishi', origin: 'Jepang', sort_order: 4 },
-  { name: 'BMW', origin: 'Eropa', sort_order: 5 },
-  { name: 'Mercedes-Benz', origin: 'Eropa', sort_order: 6 },
-  { name: 'Volkswagen', origin: 'Eropa', sort_order: 7 },
+  { name: 'Toyota', sort_order: 1 },
+  { name: 'Suzuki', sort_order: 2 },
+  { name: 'Honda', sort_order: 3 },
+  { name: 'Mazda', sort_order: 4 },
+  { name: 'Mitsubishi', sort_order: 5 },
+  { name: 'BMW', sort_order: 6 },
+  { name: 'Mercedes-Benz', sort_order: 7 },
+  { name: 'Volkswagen', sort_order: 8 },
 ];
 
 const SEED_LISTINGS = [
@@ -41,7 +42,7 @@ const SEED_LISTINGS = [
     color: 'Sapphire Blue Metallic',
     tax_until: '10 / 2027',
     plate_type: 'B Genap — Jakarta Selatan',
-    badge: 'Eropa Favorit',
+    badge: 'Unit Pilihan',
     image_url: '/assets/carshowroom/bmw-320i.jpg',
     highlights: [
       'Service record resmi BMW Indonesia lengkap',
@@ -87,7 +88,7 @@ const SEED_LISTINGS = [
     color: 'Platinum Grey Metallic',
     tax_until: '07 / 2027',
     plate_type: 'B Genap — Tangerang Selatan',
-    badge: 'SUV Eropa 7-Seater',
+    badge: 'SUV 7-Seater',
     image_url: '/assets/carshowroom/vw-tiguan.jpg',
     highlights: [
       'Konfigurasi 3 baris (7 penumpang), bagasi elektrik',
