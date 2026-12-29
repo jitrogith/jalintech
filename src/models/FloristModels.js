@@ -24,6 +24,7 @@ module.exports = (sequelize) => {
       theme_hero_accent: DataTypes.STRING(20),
       trust_items_json: DataTypes.TEXT,
       hero_badge: DataTypes.STRING(120),
+      hero_image: DataTypes.STRING(300),
       hero_badge_id: DataTypes.STRING(120),
       show_hero_badge: DataTypes.BOOLEAN,
       hero_title: DataTypes.STRING(160),

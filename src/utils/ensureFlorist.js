@@ -197,6 +197,7 @@ async function runBootstrap() {
   await ensureColumnRaw('florist_settings', 'theme_bg', "VARCHAR(20) NULL DEFAULT '#FAF8F4'");
   await ensureColumnRaw('florist_settings', 'theme_hero_accent', "VARCHAR(20) NULL DEFAULT '#B96F78'");
   await ensureColumnRaw('florist_settings', 'trust_items_json', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'hero_image', 'VARCHAR(300) NULL');
   await ensureColumnRaw('florist_testimonials', 'occasion_en', 'VARCHAR(80) NULL');
   await ensureColumnRaw('florist_testimonials', 'quote_en', 'TEXT NULL');
   await ensureColumnRaw('florist_categories', 'name_id', 'VARCHAR(120) NULL');
@@ -293,6 +294,7 @@ async function runBootstrap() {
       if (!s.theme_bg) patch.theme_bg = '#FAF8F4';
       if (!s.theme_hero_accent) patch.theme_hero_accent = '#B96F78';
       if (!s.trust_items_json) patch.trust_items_json = JSON.stringify(DEFAULT_TRUST_ITEMS);
+      if (!s.hero_image) patch.hero_image = '/assets/ecomflorist1/hero-banner.jpg';
       if (Object.keys(patch).length > 0) {
         await s.update(patch);
       }

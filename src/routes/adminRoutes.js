@@ -200,6 +200,7 @@ router.put(
     { name: 'store_logo', maxCount: 1 },
     { name: 'qris_image', maxCount: 1 },
     { name: 'about_image', maxCount: 1 },
+    { name: 'hero_image', maxCount: 1 },
   ]),
   floristCtrl.adminUpdateSettings
 );

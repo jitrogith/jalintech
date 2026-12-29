@@ -737,6 +737,9 @@ async function adminUpdateSettings(req, res, next) {
     if (req.files?.about_image?.[0]) {
       patch.about_image = `/uploads/florist/${req.files.about_image[0].filename}`;
     }
+    if (req.files?.hero_image?.[0]) {
+      patch.hero_image = `/uploads/florist/${req.files.hero_image[0].filename}`;
+    }
     await row.update(patch);
     res.json({ success: true, data: row });
   } catch (err) {
