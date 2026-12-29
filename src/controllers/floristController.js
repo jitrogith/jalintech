@@ -705,7 +705,10 @@ async function adminUpdateSettings(req, res, next) {
     const fields = [
       'store_name', 'store_tagline', 'store_address', 'store_phone', 'whatsapp_number',
       'store_email', 'store_hours', 'currency_symbol', 'announcement_text',
-      'hero_badge', 'hero_title', 'hero_title_accent', 'hero_subtitle',
+      'hero_badge', 'hero_badge_id', 'hero_title', 'hero_title_id',
+      'hero_title_accent', 'hero_title_accent_id', 'hero_subtitle', 'hero_subtitle_id',
+      'about_kicker', 'about_kicker_id', 'about_title', 'about_title_id',
+      'about_body', 'about_body_id',
       'qris_account_name', 'payment_instructions', 'delivery_fee', 'free_delivery_min',
       'min_lead_days', 'max_advance_days', 'instagram_url', 'tiktok_url', 'facebook_url',
       'ga_measurement_id', 'gsc_verification', 'seo_description', 'social_links_json',
@@ -716,14 +719,19 @@ async function adminUpdateSettings(req, res, next) {
         patch[f] = f === 'whatsapp_number' || f === 'store_phone' ? normalizePhone(req.body[f]) : req.body[f];
       }
     }
-    if (req.body.show_social_media !== undefined) {
-      patch.show_social_media = req.body.show_social_media === 'true' || req.body.show_social_media === true || req.body.show_social_media === '1';
+    for (const bf of ['show_social_media', 'show_hero_badge', 'show_hero_title', 'show_hero_subtitle']) {
+      if (req.body[bf] !== undefined) {
+        patch[bf] = req.body[bf] === 'true' || req.body[bf] === true || req.body[bf] === '1';
+      }
     }
     if (req.files?.qris_image?.[0]) {
       patch.qris_image = `/uploads/florist/${req.files.qris_image[0].filename}`;
     }
     if (req.files?.store_logo?.[0]) {
       patch.store_logo = `/uploads/florist/${req.files.store_logo[0].filename}`;
+    }
+    if (req.files?.about_image?.[0]) {
+      patch.about_image = `/uploads/florist/${req.files.about_image[0].filename}`;
     }
     await row.update(patch);
     res.json({ success: true, data: row });

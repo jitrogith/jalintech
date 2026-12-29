@@ -131,9 +131,23 @@ async function runBootstrap() {
     await model.sync();
   }
 
-  // 1b. Safely add bilingual & social media columns on existing deployments (MySQL/MariaDB universal SQL)
+  // 1b. Safely add bilingual, hero/about text & social media columns on existing deployments
   await ensureColumnRaw('florist_settings', 'show_social_media', 'TINYINT(1) NOT NULL DEFAULT 1');
   await ensureColumnRaw('florist_settings', 'social_links_json', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'hero_badge_id', 'VARCHAR(120) NULL');
+  await ensureColumnRaw('florist_settings', 'show_hero_badge', 'TINYINT(1) NOT NULL DEFAULT 1');
+  await ensureColumnRaw('florist_settings', 'hero_title_id', 'VARCHAR(160) NULL');
+  await ensureColumnRaw('florist_settings', 'hero_title_accent_id', 'VARCHAR(160) NULL');
+  await ensureColumnRaw('florist_settings', 'show_hero_title', 'TINYINT(1) NOT NULL DEFAULT 1');
+  await ensureColumnRaw('florist_settings', 'hero_subtitle_id', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'show_hero_subtitle', 'TINYINT(1) NOT NULL DEFAULT 1');
+  await ensureColumnRaw('florist_settings', 'about_image', 'VARCHAR(300) NULL');
+  await ensureColumnRaw('florist_settings', 'about_kicker', 'VARCHAR(120) NULL');
+  await ensureColumnRaw('florist_settings', 'about_kicker_id', 'VARCHAR(120) NULL');
+  await ensureColumnRaw('florist_settings', 'about_title', 'VARCHAR(180) NULL');
+  await ensureColumnRaw('florist_settings', 'about_title_id', 'VARCHAR(180) NULL');
+  await ensureColumnRaw('florist_settings', 'about_body', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'about_body_id', 'TEXT NULL');
   await ensureColumnRaw('florist_categories', 'name_id', 'VARCHAR(120) NULL');
   await ensureColumnRaw('florist_categories', 'description_id', 'TEXT NULL');
   await ensureColumnRaw('florist_products', 'name_id', 'VARCHAR(180) NULL');
@@ -177,12 +191,48 @@ async function runBootstrap() {
     });
   } else {
     const s = await FloristSetting.findOne();
-    if (s && !s.social_links_json) {
-      const merged = { ...DEFAULT_SOCIAL_LINKS };
-      if (s.instagram_url) merged.instagram = { enabled: true, url: s.instagram_url };
-      if (s.tiktok_url) merged.tiktok = { enabled: true, url: s.tiktok_url };
-      if (s.facebook_url) merged.facebook = { enabled: true, url: s.facebook_url };
-      await s.update({ show_social_media: true, social_links_json: JSON.stringify(merged) });
+    if (s) {
+      const patch = {};
+      if (!s.social_links_json) {
+        const merged = { ...DEFAULT_SOCIAL_LINKS };
+        if (s.instagram_url) merged.instagram = { enabled: true, url: s.instagram_url };
+        if (s.tiktok_url) merged.tiktok = { enabled: true, url: s.tiktok_url };
+        if (s.facebook_url) merged.facebook = { enabled: true, url: s.facebook_url };
+        patch.show_social_media = true;
+        patch.social_links_json = JSON.stringify(merged);
+      }
+      if (!s.hero_badge_id) patch.hero_badge_id = 'BUNGA SEGAR, DIRANGKAI DENGAN CINTA';
+      if (!s.hero_title_id) patch.hero_title_id = 'Jadikan Setiap Momen';
+      if (!s.hero_title_accent_id) patch.hero_title_accent_id = 'Mekar Lebih Indah';
+      if (!s.hero_subtitle_id) {
+        patch.hero_subtitle_id = 'Kirimkan cinta, kebahagiaan, dan kenangan tak terlupakan melalui rangkaian bunga terbaik kami.';
+      }
+      if (!s.hero_badge || s.hero_badge === 'BUNGA SEGAR, DIRANGKAI DENGAN CINTA') {
+        patch.hero_badge = 'FRESH FLOWERS, MADE WITH LOVE';
+      }
+      if (!s.hero_title || s.hero_title === 'Jadikan Setiap Momen') {
+        patch.hero_title = 'Make Every Moment';
+      }
+      if (!s.hero_title_accent || s.hero_title_accent === 'Mekar Lebih Indah') {
+        patch.hero_title_accent = 'Bloom Beautifully';
+      }
+      if (!s.hero_subtitle || s.hero_subtitle.startsWith('Kirimkan cinta')) {
+        patch.hero_subtitle = 'Send love, happiness, and unforgettable memories through beautiful flower arrangements.';
+      }
+      if (!s.about_image) patch.about_image = '/assets/ecomflorist1/prod-white-lilies.jpg';
+      if (!s.about_kicker_id) patch.about_kicker_id = 'Cerita Kami';
+      if (!s.about_kicker) patch.about_kicker = 'Our Story';
+      if (!s.about_title_id) patch.about_title_id = 'Dirangkai dengan Tangan, Dikirim dengan Hati';
+      if (!s.about_title) patch.about_title = 'Crafted by Hand, Delivered with Heart';
+      if (!s.about_body_id) {
+        patch.about_body_id = 'Bloom & Co. adalah studio florist independen yang merangkai setiap buket secara segar setiap pagi. Pesan lebih awal untuk tanggal spesial Anda, bayar mudah via QRIS, dan dapatkan foto bukti pengiriman asli di halaman pesanan.';
+      }
+      if (!s.about_body) {
+        patch.about_body = 'Bloom & Co. is an independent single-store florist studio dedicated to turning milestones into lasting floral memories. Every bouquet is arranged fresh each morning, paid easily via QRIS, and photographed upon delivery.';
+      }
+      if (Object.keys(patch).length > 0) {
+        await s.update(patch);
+      }
     }
   }
 
