@@ -227,5 +227,9 @@ router.get('/florist/testimonials', floristCtrl.adminListTestimonials);
 router.post('/florist/testimonials', floristCtrl.adminCreateTestimonial);
 router.put('/florist/testimonials/:id', floristCtrl.adminUpdateTestimonial);
 router.delete('/florist/testimonials/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteTestimonial);
+router.get('/florist/custom-menus', floristCtrl.adminListCustomMenus);
+router.post('/florist/custom-menus', uploadFlorist.single('image'), floristCtrl.adminCreateCustomMenu);
+router.put('/florist/custom-menus/:id', uploadFlorist.single('image'), floristCtrl.adminUpdateCustomMenu);
+router.delete('/florist/custom-menus/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteCustomMenu);
 
 module.exports = router;

@@ -15,6 +15,7 @@ const {
   FloristDeliveryProof,
   FloristStatusHistory,
   FloristTestimonial,
+  FloristCustomMenu,
 } = require('../models');
 
 let initPromise = null;
@@ -165,6 +166,7 @@ async function runBootstrap() {
     FloristDeliveryProof,
     FloristStatusHistory,
     FloristTestimonial,
+    FloristCustomMenu,
   ];
   for (const model of orderedModels) {
     await model.sync();
@@ -556,6 +558,31 @@ async function runBootstrap() {
         await row.update(enMap[row.customer_name]);
       }
     }
+  }
+
+  // 7b. Seed system custom menu 'Tentang' (non-deletable, migrates existing about_* settings)
+  const existingAboutMenu = await FloristCustomMenu.findOne({ where: { slug: 'tentang' } });
+  if (!existingAboutMenu) {
+    const sRow = await FloristSetting.findOne();
+    await FloristCustomMenu.create({
+      slug: 'tentang',
+      menu_label_id: 'Tentang',
+      menu_label_en: 'Our Story',
+      kicker_id: sRow?.about_kicker_id || 'Cerita Kami',
+      kicker_en: sRow?.about_kicker || 'Our Story',
+      title_id: sRow?.about_title_id || 'Dirangkai dengan Tangan, Dikirim dengan Hati',
+      title_en: sRow?.about_title || 'Crafted by Hand, Delivered with Heart',
+      body_id:
+        sRow?.about_body_id ||
+        'Bloom & Co. adalah studio florist independen yang merangkai setiap buket secara segar setiap pagi. Pesan lebih awal untuk tanggal spesial Anda, bayar mudah via QRIS, dan dapatkan foto bukti pengiriman asli di halaman pesanan.',
+      body_en:
+        sRow?.about_body ||
+        'Bloom & Co. is an independent single-store florist studio dedicated to turning milestones into lasting floral memories. Every bouquet is arranged fresh each morning, paid easily via QRIS, and photographed upon delivery.',
+      image_url: sRow?.about_image || '/assets/ecomflorist1/prod-white-lilies.jpg',
+      sort_order: 1,
+      is_system: true,
+      is_active: true,
+    });
   }
 
   // 8. Register `ecomflorist1` inside main jalintech templates catalog

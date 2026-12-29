@@ -19,6 +19,7 @@ const {
   FloristDeliveryProof,
   FloristStatusHistory,
   FloristTestimonial,
+  FloristCustomMenu,
 } = require('../models');
 
 const CUST_COOKIE = 'flr_cust_token';
@@ -149,7 +150,7 @@ async function getSettingsRow() {
 
 async function getPublicBundle(_req, res, next) {
   try {
-    const [settings, categories, occasions, bestSellers, featured, testimonials] = await Promise.all([
+    const [settings, categories, occasions, bestSellers, featured, testimonials, customMenus] = await Promise.all([
       getSettingsRow(),
       FloristCategory.findAll({ where: { type: 'category', is_active: true }, order: [['sort_order', 'ASC'], ['name', 'ASC']] }),
       FloristCategory.findAll({ where: { type: 'occasion', is_active: true }, order: [['sort_order', 'ASC'], ['name', 'ASC']] }),
@@ -166,6 +167,7 @@ async function getPublicBundle(_req, res, next) {
         limit: 8,
       }),
       FloristTestimonial.findAll({ where: { is_active: true }, order: [['id', 'ASC']] }),
+      FloristCustomMenu.findAll({ where: { is_active: true }, order: [['sort_order', 'ASC'], ['id', 'ASC']] }),
     ]);
 
     res.json({
@@ -177,6 +179,7 @@ async function getPublicBundle(_req, res, next) {
         bestSellers: bestSellers.map(serializeProduct),
         featured: featured.map(serializeProduct),
         testimonials,
+        customMenus,
       },
     });
   } catch (err) {
@@ -1165,6 +1168,81 @@ async function adminDeleteTestimonial(req, res, next) {
   }
 }
 
+async function adminListCustomMenus(_req, res, next) {
+  try {
+    const rows = await FloristCustomMenu.findAll({ order: [['is_system', 'DESC'], ['sort_order', 'ASC'], ['id', 'ASC']] });
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminCreateCustomMenu(req, res, next) {
+  try {
+    const menu_label_id = String(req.body.menu_label_id || '').trim();
+    const title_id = String(req.body.title_id || '').trim();
+    if (!menu_label_id || !title_id) {
+      return res.status(400).json({ success: false, message: 'Label menu dan judul (Bahasa Indonesia) wajib diisi.' });
+    }
+    let slug = slugify(menu_label_id);
+    if (await FloristCustomMenu.count({ where: { slug } })) slug = `${slug}-${Date.now()}`;
+    const row = await FloristCustomMenu.create({
+      slug,
+      menu_label_id,
+      menu_label_en: String(req.body.menu_label_en || '').trim(),
+      kicker_id: String(req.body.kicker_id || '').trim(),
+      kicker_en: String(req.body.kicker_en || '').trim(),
+      title_id,
+      title_en: String(req.body.title_en || '').trim(),
+      body_id: String(req.body.body_id || '').trim(),
+      body_en: String(req.body.body_en || '').trim(),
+      image_url: req.file ? `/uploads/florist/${req.file.filename}` : '/assets/ecomflorist1/prod-white-lilies.jpg',
+      sort_order: Number(req.body.sort_order || 10),
+      is_system: false,
+      is_active: req.body.is_active !== 'false' && req.body.is_active !== false && req.body.is_active !== '0',
+    });
+    res.status(201).json({ success: true, data: row });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminUpdateCustomMenu(req, res, next) {
+  try {
+    const row = await FloristCustomMenu.findByPk(req.params.id);
+    if (!row) return res.status(404).json({ success: false, message: 'Menu tidak ditemukan.' });
+    const patch = {};
+    for (const f of ['menu_label_id', 'menu_label_en', 'kicker_id', 'kicker_en', 'title_id', 'title_en', 'body_id', 'body_en']) {
+      if (req.body[f] !== undefined) patch[f] = String(req.body[f]).trim();
+    }
+    if (req.body.sort_order !== undefined) patch.sort_order = Number(req.body.sort_order || 0);
+    if (req.body.is_active !== undefined) {
+      patch.is_active = req.body.is_active !== 'false' && req.body.is_active !== false && req.body.is_active !== '0';
+    }
+    if (req.file) {
+      patch.image_url = `/uploads/florist/${req.file.filename}`;
+    }
+    await row.update(patch);
+    res.json({ success: true, data: row });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function adminDeleteCustomMenu(req, res, next) {
+  try {
+    const row = await FloristCustomMenu.findByPk(req.params.id);
+    if (!row) return res.status(404).json({ success: false, message: 'Menu tidak ditemukan.' });
+    if (row.is_system) {
+      return res.status(400).json({ success: false, message: 'Menu bawaan "Tentang" tidak dapat dihapus. Anda hanya bisa menonaktifkannya.' });
+    }
+    await row.destroy();
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getPublicBundle,
   listProducts,
@@ -1206,4 +1284,8 @@ module.exports = {
   adminCreateTestimonial,
   adminUpdateTestimonial,
   adminDeleteTestimonial,
+  adminListCustomMenus,
+  adminCreateCustomMenu,
+  adminUpdateCustomMenu,
+  adminDeleteCustomMenu,
 };

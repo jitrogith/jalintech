@@ -241,6 +241,27 @@ module.exports = (sequelize) => {
     { tableName: 'florist_testimonials', underscored: true, timestamps: true, updatedAt: false }
   );
 
+  const FloristCustomMenu = sequelize.define(
+    'FloristCustomMenu',
+    {
+      id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+      slug: { type: DataTypes.STRING(100), unique: true },
+      menu_label_id: DataTypes.STRING(80),
+      menu_label_en: DataTypes.STRING(80),
+      kicker_id: DataTypes.STRING(120),
+      kicker_en: DataTypes.STRING(120),
+      title_id: DataTypes.STRING(180),
+      title_en: DataTypes.STRING(180),
+      body_id: DataTypes.TEXT,
+      body_en: DataTypes.TEXT,
+      image_url: DataTypes.STRING(300),
+      sort_order: DataTypes.INTEGER,
+      is_system: DataTypes.BOOLEAN,
+      is_active: DataTypes.BOOLEAN,
+    },
+    { tableName: 'florist_custom_menus', underscored: true, timestamps: true }
+  );
+
   // Associations
   FloristProduct.belongsTo(FloristCategory, { foreignKey: 'category_id', as: 'category' });
   FloristProduct.belongsTo(FloristCategory, { foreignKey: 'occasion_id', as: 'occasion' });
@@ -273,5 +294,6 @@ module.exports = (sequelize) => {
     FloristDeliveryProof,
     FloristStatusHistory,
     FloristTestimonial,
+    FloristCustomMenu,
   };
 };
