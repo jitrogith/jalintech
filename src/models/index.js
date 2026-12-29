@@ -17,6 +17,12 @@ const ClientWebsite = require('./ClientWebsite')(sequelize);
 const CarBrand = require('./CarBrand')(sequelize);
 const CarModel = require('./CarModel')(sequelize);
 const CarListing = require('./CarListing')(sequelize);
+const ServiceAcService = require('./ServiceAcService')(sequelize);
+const ServiceAcPortfolio = require('./ServiceAcPortfolio')(sequelize);
+const ServiceAcTestimonial = require('./ServiceAcTestimonial')(sequelize);
+const ServiceAcCustomer = require('./ServiceAcCustomer')(sequelize);
+const ServiceAcRequest = require('./ServiceAcRequest')(sequelize);
+const ServiceAcConversionEvent = require('./ServiceAcConversionEvent')(sequelize);
 
 // Associations
 Category.hasMany(Template, { foreignKey: 'category_id', as: 'templates' });
@@ -72,6 +78,12 @@ CarListing.belongsTo(CarBrand, { foreignKey: 'car_brand_id', as: 'brand' });
 CarModel.hasMany(CarListing, { foreignKey: 'car_model_id', as: 'listings' });
 CarListing.belongsTo(CarModel, { foreignKey: 'car_model_id', as: 'model' });
 
+ServiceAcCustomer.hasMany(ServiceAcRequest, { foreignKey: 'customer_id', as: 'requests', onDelete: 'SET NULL' });
+ServiceAcRequest.belongsTo(ServiceAcCustomer, { foreignKey: 'customer_id', as: 'customer' });
+
+ServiceAcService.hasMany(ServiceAcRequest, { foreignKey: 'service_id', as: 'requests', onDelete: 'SET NULL' });
+ServiceAcRequest.belongsTo(ServiceAcService, { foreignKey: 'service_id', as: 'service' });
+
 module.exports = {
   sequelize,
   User,
@@ -91,4 +103,10 @@ module.exports = {
   CarBrand,
   CarModel,
   CarListing,
+  ServiceAcService,
+  ServiceAcPortfolio,
+  ServiceAcTestimonial,
+  ServiceAcCustomer,
+  ServiceAcRequest,
+  ServiceAcConversionEvent,
 };

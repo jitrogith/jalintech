@@ -66,6 +66,59 @@ const inquiryNoteSchema = z.object({
   note: z.string().trim().min(2, 'Note cannot be empty').max(2000),
 });
 
+const serviceAcRequestSchema = z.object({
+  request_type: z.enum(['booking', 'quotation']).optional().default('booking'),
+  service_id: z.coerce.number().int().positive().optional().nullable(),
+  customer_name: z.string().trim().min(2, 'Nama lengkap wajib diisi').max(140),
+  phone: z.string().trim().min(8, 'Nomor WhatsApp wajib diisi').max(40),
+  email: z.string().trim().email('Format email tidak valid').max(160).optional().or(z.literal('')).nullable(),
+  address: z.string().trim().min(5, 'Alamat lengkap wajib diisi').max(350),
+  area: z.string().trim().max(120).optional().nullable(),
+  service_name: z.string().trim().min(2, 'Pilih jenis layanan').max(160),
+  ac_type: z.string().trim().max(80).optional().default('Split Wall'),
+  pk_size: z.string().trim().max(40).optional().default('1 PK'),
+  unit_count: z.coerce.number().int().min(1).max(200).optional().default(1),
+  estimated_total: z.coerce.number().int().min(0).optional().default(0),
+  preferred_date: z.string().trim().max(40).optional().nullable(),
+  preferred_slot: z.string().trim().max(60).optional().nullable(),
+  notes: z.string().trim().max(2000).optional().nullable(),
+  conversion_source: z.string().trim().max(80).optional().nullable(),
+});
+
+const serviceAcTrackSchema = z.object({
+  event_name: z.enum([
+    'wa_click',
+    'booking_submit',
+    'quote_submit',
+    'estimator_calculate',
+    'gbp_click',
+    'phone_click',
+  ]),
+  source_section: z.string().trim().max(80).optional().nullable(),
+  meta_label: z.string().trim().max(200).optional().nullable(),
+});
+
+const serviceAcCustomerSchema = z.object({
+  name: z.string().trim().min(2, 'Nama pelanggan wajib diisi').max(140),
+  phone: z.string().trim().min(8, 'Nomor HP/WA wajib diisi').max(40),
+  email: z.string().trim().email('Email tidak valid').max(160).optional().or(z.literal('')).nullable(),
+  address: z.string().trim().max(350).optional().nullable(),
+  area: z.string().trim().max(120).optional().nullable(),
+  customer_type: z.string().trim().max(40).optional().default('Personal'),
+  ac_units_count: z.coerce.number().int().min(1).max(500).optional().default(1),
+  notes: z.string().trim().max(2000).optional().nullable(),
+});
+
+const serviceAcTestimonialSchema = z.object({
+  customer_name: z.string().trim().min(2, 'Nama pelanggan wajib diisi').max(140),
+  customer_role: z.string().trim().max(140).optional().nullable(),
+  service_name: z.string().trim().max(140).optional().nullable(),
+  rating: z.coerce.number().int().min(1).max(5).optional().default(5),
+  quote: z.string().trim().min(5, 'Testimoni wajib diisi').max(2000),
+  source: z.string().trim().max(60).optional().default('Google Review'),
+  is_published: z.coerce.boolean().optional().default(true),
+});
+
 module.exports = {
   loginSchema,
   changePasswordSchema,
@@ -75,4 +128,8 @@ module.exports = {
   inquiryCreateSchema,
   inquiryUpdateSchema,
   inquiryNoteSchema,
+  serviceAcRequestSchema,
+  serviceAcTrackSchema,
+  serviceAcCustomerSchema,
+  serviceAcTestimonialSchema,
 };

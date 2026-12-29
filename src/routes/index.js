@@ -13,6 +13,8 @@ const {
   pricingSchema,
   inquiryCreateSchema,
   inquiryUpdateSchema,
+  serviceAcRequestSchema,
+  serviceAcTrackSchema,
 } = require('../validators/schemas');
 
 const authCtrl = require('../controllers/authController');
@@ -25,6 +27,7 @@ const inquiryCtrl = require('../controllers/inquiryController');
 const settingsCtrl = require('../controllers/settingsController');
 const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
 const showroomCtrl = require('../controllers/showroomController');
+const serviceAcCtrl = require('../controllers/serviceAcController');
 const adminRoutes = require('./adminRoutes');
 
 const router = express.Router();
@@ -91,9 +94,13 @@ router.get('/client-websites', clientWebsiteCtrl.listPublic);
 router.get('/client-websites/:subdomain', clientWebsiteCtrl.getBySubdomainPublic);
 router.get('/showroom', showroomCtrl.getPublicShowroom);
 router.get('/showroom/:subdomain', showroomCtrl.getPublicShowroom);
+router.get('/serviceac', serviceAcCtrl.getPublicBundle);
+router.get('/serviceac/:subdomain', serviceAcCtrl.getPublicBundle);
 
-// Public inquiry submission
+// Public inquiry & serviceac booking/quotation submission
 router.post('/inquiries', inquiryLimiter, validate(inquiryCreateSchema), inquiryCtrl.createPublic);
+router.post('/serviceac/requests', inquiryLimiter, validate(serviceAcRequestSchema), serviceAcCtrl.createPublicRequest);
+router.post('/serviceac/track', validate(serviceAcTrackSchema), serviceAcCtrl.trackConversionEvent);
 
 // RESTful admin write aliases on top-level resource paths (always authenticated + authorized)
 const adminRoles = ['super_admin', 'admin', 'editor'];

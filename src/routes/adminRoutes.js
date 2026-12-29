@@ -9,6 +9,8 @@ const {
   pricingSchema,
   inquiryUpdateSchema,
   inquiryNoteSchema,
+  serviceAcCustomerSchema,
+  serviceAcTestimonialSchema,
 } = require('../validators/schemas');
 
 const dashboardCtrl = require('../controllers/dashboardController');
@@ -21,6 +23,7 @@ const inquiryCtrl = require('../controllers/inquiryController');
 const settingsCtrl = require('../controllers/settingsController');
 const clientWebsiteCtrl = require('../controllers/clientWebsiteController');
 const showroomCtrl = require('../controllers/showroomController');
+const serviceAcCtrl = require('../controllers/serviceAcController');
 
 const router = express.Router();
 
@@ -29,6 +32,7 @@ const uploadPortfolio = createUploadMiddleware('portfolio');
 const uploadSettings = createUploadMiddleware('settings');
 const uploadClientWebsite = createUploadMiddleware('client-websites');
 const uploadShowroom = createUploadMiddleware('showroom');
+const uploadServiceAc = createUploadMiddleware('serviceac');
 
 router.use(authenticate);
 router.use(authorize(['super_admin', 'admin', 'editor']));
@@ -136,5 +140,42 @@ router.get('/showroom/listings', showroomCtrl.listListingsAdmin);
 router.post('/showroom/listings', uploadShowroom.single('image'), showroomCtrl.createListing);
 router.put('/showroom/listings/:id', uploadShowroom.single('image'), showroomCtrl.updateListing);
 router.delete('/showroom/listings/:id', authorize(['super_admin', 'admin']), showroomCtrl.deleteListing);
+
+// ServiceAC Management (Overview, Settings, Services, Portfolios, Testimonials, Customers, Requests Report)
+router.get('/serviceac/overview', serviceAcCtrl.getOverviewAdmin);
+router.get('/serviceac/settings', serviceAcCtrl.getSettingsAdmin);
+router.put(
+  '/serviceac/settings',
+  uploadServiceAc.fields([
+    { name: 'logo', maxCount: 1 },
+    { name: 'hero_image', maxCount: 1 },
+  ]),
+  serviceAcCtrl.updateSettingsAdmin
+);
+
+router.get('/serviceac/services', serviceAcCtrl.listServicesAdmin);
+router.post('/serviceac/services', uploadServiceAc.single('image'), serviceAcCtrl.createService);
+router.put('/serviceac/services/:id', uploadServiceAc.single('image'), serviceAcCtrl.updateService);
+router.delete('/serviceac/services/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteService);
+
+router.get('/serviceac/portfolios', serviceAcCtrl.listPortfoliosAdmin);
+router.post('/serviceac/portfolios', uploadServiceAc.single('image'), serviceAcCtrl.createPortfolio);
+router.put('/serviceac/portfolios/:id', uploadServiceAc.single('image'), serviceAcCtrl.updatePortfolio);
+router.delete('/serviceac/portfolios/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deletePortfolio);
+
+router.get('/serviceac/testimonials', serviceAcCtrl.listTestimonialsAdmin);
+router.post('/serviceac/testimonials', validate(serviceAcTestimonialSchema), serviceAcCtrl.createTestimonial);
+router.put('/serviceac/testimonials/:id', validate(serviceAcTestimonialSchema), serviceAcCtrl.updateTestimonial);
+router.delete('/serviceac/testimonials/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteTestimonial);
+
+router.get('/serviceac/customers', serviceAcCtrl.listCustomersAdmin);
+router.post('/serviceac/customers', validate(serviceAcCustomerSchema), serviceAcCtrl.createCustomer);
+router.put('/serviceac/customers/:id', validate(serviceAcCustomerSchema), serviceAcCtrl.updateCustomer);
+router.delete('/serviceac/customers/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteCustomer);
+
+router.get('/serviceac/requests', serviceAcCtrl.listRequestsAdmin);
+router.get('/serviceac/requests/export', serviceAcCtrl.exportRequestsCsv);
+router.put('/serviceac/requests/:id', serviceAcCtrl.updateRequestAdmin);
+router.delete('/serviceac/requests/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteRequestAdmin);
 
 module.exports = router;
