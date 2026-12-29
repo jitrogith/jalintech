@@ -17,6 +17,8 @@ const slugify = require('../utils/slugify');
 
 const DEFAULT_CONFIG = {
   header_jargon: 'Layanan Service AC Profesional & Bergaransi',
+  hero_badge_enabled: true,
+  hero_badge_text: 'Garansi Resmi 30 Hari • Area Jakarta Selatan & Jabodetabek',
   local_city: 'Jakarta Selatan & Jabodetabek',
   service_areas:
     'Jakarta Selatan, Jakarta Barat, Jakarta Pusat, Tangerang Selatan, Depok, Bekasi',
@@ -388,6 +390,12 @@ async function updateSettingsAdmin(req, res, next) {
       ...DEFAULT_CONFIG,
       ...currentConfig,
       header_jargon: body.header_jargon !== undefined ? body.header_jargon : currentConfig.header_jargon,
+      hero_badge_enabled:
+        body.hero_badge_enabled !== undefined
+          ? parseBool(body.hero_badge_enabled, true)
+          : currentConfig.hero_badge_enabled,
+      hero_badge_text:
+        body.hero_badge_text !== undefined ? body.hero_badge_text : currentConfig.hero_badge_text,
       local_city: body.local_city !== undefined ? body.local_city : currentConfig.local_city,
       service_areas: body.service_areas !== undefined ? body.service_areas : currentConfig.service_areas,
       business_hours: body.business_hours !== undefined ? body.business_hours : currentConfig.business_hours,
@@ -439,6 +447,9 @@ async function updateSettingsAdmin(req, res, next) {
     if (req.files?.hero_image?.[0]) {
       removeUploadFile(currentConfig.hero_image_url);
       nextConfig.hero_image_url = `/uploads/serviceac/${req.files.hero_image[0].filename}`;
+    } else if (body.reset_hero_image === 'true') {
+      removeUploadFile(currentConfig.hero_image_url);
+      nextConfig.hero_image_url = DEFAULT_CONFIG.hero_image_url;
     }
 
     await site.update(updates);
