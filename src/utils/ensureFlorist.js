@@ -839,6 +839,50 @@ async function runBootstrap() {
       theme_bg: '#FFFEFC',
       theme_hero_accent: '#D4B47A',
     },
+    {
+      site_slug: 'ecomflorist6',
+      store_name: 'GREENKVIT',
+      store_tagline: 'FRESH BOTANICAL STUDIO',
+      hero_image: '/assets/ecomflorist1/prod-white-lilies.jpg',
+      theme_primary: '#2F6F4E',
+      theme_accent: '#EEF5F0',
+      theme_accent_deep: '#DC4C4C',
+      theme_bg: '#FFFFFF',
+      theme_hero_accent: '#2F6F4E',
+    },
+    {
+      site_slug: 'ecomflorist7',
+      store_name: 'RoyalBloom',
+      store_tagline: 'FLOWER BOUTIQUE',
+      hero_image: '/assets/ecomflorist1/prod-red-roses.jpg',
+      theme_primary: '#7A1328',
+      theme_accent: '#FCEEF0',
+      theme_accent_deep: '#E6C16C',
+      theme_bg: '#FDF9F8',
+      theme_hero_accent: '#7A1328',
+    },
+    {
+      site_slug: 'ecomflorist8',
+      store_name: 'RoyalBloom',
+      store_tagline: 'FLORIST & FLOWER BOARD',
+      hero_image: '/assets/ecomflorist1/prod-red-roses.jpg',
+      theme_primary: '#6E1025',
+      theme_accent: '#F8E6E9',
+      theme_accent_deep: '#D8AF63',
+      theme_bg: '#FCF8F6',
+      theme_hero_accent: '#6E1025',
+    },
+    {
+      site_slug: 'ecomflorist9',
+      store_name: 'BloomAura',
+      store_tagline: 'FLORIST & FLOWER BOARD',
+      hero_image: '/assets/ecomflorist1/prod-blush-roses.jpg',
+      theme_primary: '#4F5E3C',
+      theme_accent: '#F6E6E3',
+      theme_accent_deep: '#C58F89',
+      theme_bg: '#F9F6F0',
+      theme_hero_accent: '#4F5E3C',
+    },
   ];
 
   for (const preset of SITE_PRESETS) {
@@ -1001,6 +1045,50 @@ async function runBootstrap() {
       full_description:
         'La Maison Flora (ecomflorist5) menggabungkan keanggunan klasik Paris dengan kecepatan navigasi bergaya marketplace modern. Dilengkapi kolom pencarian produk langsung di header, kartu highlight di sisi hero, avatar bulat momen, tab filter produk interaktif di beranda, mini-cart melayang di bagian bawah, serta seluruh fitur booking, QRIS, tracking, dan admin.',
       tech_stack: ['React', 'Tailwind CSS', 'Parisian Express UI', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
+    },
+    {
+      slug: 'ecomflorist6',
+      name: 'ecomflorist6',
+      cover_image: '/assets/ecomflorist1/prod-white-lilies.jpg',
+      popularity_score: 100,
+      short_description:
+        'Template toko bunga bersih bernuansa Fresh Botanical Green & White (ala GREENKVIT) dengan strip kategori +, kartu promo badge -20%, buket terpopuler, dan admin lengkap.',
+      full_description:
+        'GREENKVIT (ecomflorist6) menampilkan desain e-commerce florist yang sangat bersih, lapang, dan modern dengan dominasi putih dan hijau botani. Dilengkapi strip 4 kategori dengan tombol +, penawaran spesial badge -20%, galeri buket terpopuler, pencarian cepat, toggle ID/EN, booking jadwal kirim, pembayaran QRIS, dan admin panel Bahasa Indonesia.',
+      tech_stack: ['React', 'Tailwind CSS', 'Fresh Botanical UI', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
+    },
+    {
+      slug: 'ecomflorist7',
+      name: 'ecomflorist7',
+      cover_image: '/assets/ecomflorist1/prod-red-roses.jpg',
+      popularity_score: 99,
+      short_description:
+        'Template butik bunga romantis Crimson & Gold (ala RoyalBloom Boutique) dengan hero blush lembut, avatar kategori bulat, banner promo diskon 15%, carousel testimoni, dan WA sticky mobile.',
+      full_description:
+        'RoyalBloom Flower Boutique (ecomflorist7) menghadirkan nuansa romantis elegan dengan warna merah marun royal, blush pink, dan emas champagne. Dilengkapi pencarian di header, 5 avatar kategori bulat, banner promo lebar, grid Best Seller dengan harga coret, carousel testimoni pelanggan, footer marun mewah, dan sticky tombol WhatsApp di HP.',
+      tech_stack: ['React', 'Tailwind CSS', 'Royal Crimson Boutique', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
+    },
+    {
+      slug: 'ecomflorist8',
+      name: 'ecomflorist8',
+      cover_image: '/assets/bungapapan1/papan-wedding.jpg',
+      popularity_score: 98,
+      short_description:
+        'Template hybrid Florist & Papan Bunga bernuansa Burgundy & Gold (RoyalBloom Dual-Focus) dengan 2 kartu split Bouquet/Papan Bunga, baris produk + kartu CTA marun tinggi, dan galeri pengiriman.',
+      full_description:
+        'RoyalBloom Florist & Flower Board (ecomflorist8) dirancang untuk toko bunga yang melayani buket segar sekaligus karangan papan bunga. Memadukan hero ganda, 2 kartu besar split Fresh Flower & Papan Bunga, 4 produk terlaris berdampingan dengan kartu CTA marun tinggi, testimoni carousel, galeri pengiriman, dan terhubung penuh ke admin ecomflorist.',
+      tech_stack: ['React', 'Tailwind CSS', 'Dual Florist & Board', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
+    },
+    {
+      slug: 'ecomflorist9',
+      name: 'ecomflorist9',
+      cover_image: '/assets/bungapapan1/papan-opening.jpg',
+      popularity_score: 97,
+      short_description:
+        'Template hybrid Florist & Papan Bunga bernuansa Olive Sage & Warm Cream (BloomAura) dengan 2 kartu split, showcase produk + CTA krem hangat, banner "Mengapa Memilih Kami?", dan galeri pengiriman.',
+      full_description:
+        'BloomAura Florist & Flower Board (ecomflorist9) mengusung palet hijau zaitun lembut, krem hangat, dan blush peach yang elegan. Dilengkapi 2 kartu split Fresh Bouquet & Papan Bunga, baris produk asimetris dengan kartu CTA WhatsApp, banner keunggulan hijau zaitun, carousel testimoni, galeri pengiriman, serta terhubung ke admin ecomflorist yang sama.',
+      tech_stack: ['React', 'Tailwind CSS', 'Olive Sage Dual UI', 'Bilingual ID/EN', 'QRIS & MySQL Admin'],
     },
   ];
 
