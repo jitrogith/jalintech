@@ -495,12 +495,33 @@ async function exportClientWebsiteToProduction(clientWebsiteId) {
     fs.copyFileSync(paths.packageLockSource, path.join(targetDir, 'package-lock.json'));
   }
   if (paths.htaccessSource) {
-    fs.copyFileSync(paths.htaccessSource, path.join(targetDir, '.htaccess'));
+    const rawHtaccess = fs.readFileSync(paths.htaccessSource, 'utf8');
+    // Never copy CloudLinux Passenger configuration belonging to the parent jalintech.com app
+    const strippedHtaccess = rawHtaccess
+      .replace(
+        /#\s*DO NOT REMOVE\.?\s*CLOUDLINUX PASSENGER CONFIGURATION BEGIN[\s\S]*?#\s*DO NOT REMOVE\.?\s*CLOUDLINUX PASSENGER CONFIGURATION END\s*/gi,
+        ''
+      )
+      .trim();
+    if (strippedHtaccess) {
+      fs.writeFileSync(path.join(targetDir, '.htaccess'), `${strippedHtaccess}\n`, 'utf8');
+    }
   }
 
   // 2. Copy frontend build -> public_web & inject standalone window config into index.html
   const targetPublicWeb = path.join(targetDir, 'public_web');
   fs.cpSync(paths.publicWebSource, targetPublicWeb, { recursive: true });
+  const publicHtaccessPath = path.join(targetPublicWeb, '.htaccess');
+  if (fs.existsSync(publicHtaccessPath)) {
+    const rawPubHt = fs.readFileSync(publicHtaccessPath, 'utf8');
+    const cleanPubHt = rawPubHt
+      .replace(
+        /#\s*DO NOT REMOVE\.?\s*CLOUDLINUX PASSENGER CONFIGURATION BEGIN[\s\S]*?#\s*DO NOT REMOVE\.?\s*CLOUDLINUX PASSENGER CONFIGURATION END\s*/gi,
+        ''
+      )
+      .trim();
+    fs.writeFileSync(publicHtaccessPath, cleanPubHt ? `${cleanPubHt}\n` : '', 'utf8');
+  }
 
   const standalonePayload = {
     subdomain: safeSubdomain,
