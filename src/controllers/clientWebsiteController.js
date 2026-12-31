@@ -5,6 +5,8 @@ const { ClientWebsite, Category, Template } = require('../models');
 const slugify = require('../utils/slugify');
 const { ok, fail } = require('../utils/apiResponse');
 const { buildDefaultSocialLinks, parseSocialLinks } = require('../utils/socialMedia');
+const { exportClientWebsiteToProduction } = require('../services/productionExportService');
+const { buildZipFromDirectory } = require('../utils/zipBuilder');
 
 const RESERVED_SUBDOMAINS = new Set([
   'www',
@@ -443,6 +445,42 @@ async function remove(req, res, next) {
   }
 }
 
+async function exportProduction(req, res, next) {
+  try {
+    const result = await exportClientWebsiteToProduction(req.params.id);
+    const site = await ClientWebsite.findByPk(req.params.id);
+    if (site) {
+      const prevCfg = site.custom_config && typeof site.custom_config === 'object' ? site.custom_config : {};
+      await site.update({
+        custom_config: {
+          ...prevCfg,
+          production_exported_at: result.exported_at,
+          production_relative_path: result.relative_path,
+        },
+      });
+    }
+    return ok(res, result, `Paket production siap di folder ${result.relative_path}`);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function downloadProductionZip(req, res, next) {
+  try {
+    const result = await exportClientWebsiteToProduction(req.params.id);
+    const zipBuffer = buildZipFromDirectory(result.export_path, result.folder_name);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${result.folder_name}-production.zip"`
+    );
+    res.setHeader('Content-Length', String(zipBuffer.length));
+    return res.send(zipBuffer);
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   listPublic,
   getBySubdomainPublic,
@@ -450,4 +488,6 @@ module.exports = {
   create,
   update,
   remove,
+  exportProduction,
+  downloadProductionZip,
 };

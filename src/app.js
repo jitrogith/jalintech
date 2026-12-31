@@ -13,10 +13,22 @@ const routes = require('./routes');
 const app = express();
 const JALINTECH_ORIGIN_RE = /^https:\/\/([a-z0-9-]+\.)?jalintech\.com$/i;
 
-function isAllowedOrigin(origin) {
+function isAllowedOrigin(origin, req) {
   if (!origin) return true;
   if (env.corsOrigins.includes(origin)) return true;
-  return JALINTECH_ORIGIN_RE.test(origin);
+  if (JALINTECH_ORIGIN_RE.test(origin)) return true;
+  // In standalone client hosting mode, also allow exact matching Host header origin
+  if (process.env.STANDALONE_MODE === 'true' && req?.headers?.host) {
+    try {
+      const parsed = new URL(origin);
+      if (parsed.host.toLowerCase() === String(req.headers.host).toLowerCase()) {
+        return true;
+      }
+    } catch {
+      // ignore invalid origin header
+    }
+  }
+  return false;
 }
 
 app.set('trust proxy', 1);
@@ -48,10 +60,10 @@ app.use(
   })
 );
 
-app.use(
+app.use((req, res, next) =>
   cors({
     origin(origin, callback) {
-      if (isAllowedOrigin(origin)) {
+      if (isAllowedOrigin(origin, req)) {
         return callback(null, true);
       }
       const err = new Error('Origin not allowed by CORS policy');
@@ -59,7 +71,7 @@ app.use(
       return callback(err);
     },
     credentials: true,
-  })
+  })(req, res, next)
 );
 
 app.use(express.json({ limit: '1mb' }));

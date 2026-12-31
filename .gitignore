@@ -7,3 +7,4 @@ node_modules/
 tmp/restart.txt
 uploads/**/*
 !uploads/**/.gitkeep
+production/

@@ -1,8 +1,8 @@
 const { z } = require('zod');
 
 const loginSchema = z.object({
-  email: z.string().trim().email('Valid email is required'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  email: z.string().trim().min(2, 'Username or email is required').max(160),
+  password: z.string().min(2, 'Password is required').max(128),
 });
 
 const changePasswordSchema = z.object({

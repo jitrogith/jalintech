@@ -169,6 +169,8 @@ router.put(
   clientWebsiteCtrl.update
 );
 router.delete('/client-websites/:id', authorize(['super_admin', 'admin']), clientWebsiteCtrl.remove);
+router.post('/client-websites/:id/export-production', clientWebsiteCtrl.exportProduction);
+router.get('/client-websites/:id/export-zip', clientWebsiteCtrl.downloadProductionZip);
 
 // Car Showroom Management (Settings, Brands, Models, Listings)
 router.get('/showroom/settings', showroomCtrl.getSettingsAdmin);
