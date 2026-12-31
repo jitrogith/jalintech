@@ -13,15 +13,25 @@ const routes = require('./routes');
 const app = express();
 const JALINTECH_ORIGIN_RE = /^https:\/\/([a-z0-9-]+\.)?jalintech\.com$/i;
 
+function getRequestHostname(req) {
+  const raw = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  if (!raw) return '';
+  return raw.replace(/:\d+$/, '');
+}
+
 function isAllowedOrigin(origin, req) {
   if (!origin) return true;
   if (env.corsOrigins.includes(origin)) return true;
   if (JALINTECH_ORIGIN_RE.test(origin)) return true;
-  // In standalone client hosting mode, also allow exact matching Host header origin
-  if (process.env.STANDALONE_MODE === 'true' && req?.headers?.host) {
+  // Always allow same-host origin (critical for Vite module scripts & standalone client domains)
+  const reqHostname = getRequestHostname(req);
+  if (reqHostname) {
     try {
-      const parsed = new URL(origin);
-      if (parsed.host.toLowerCase() === String(req.headers.host).toLowerCase()) {
+      const originHostname = new URL(origin).hostname.toLowerCase();
+      if (originHostname === reqHostname || originHostname.replace(/^www\./, '') === reqHostname.replace(/^www\./, '')) {
         return true;
       }
     } catch {
@@ -53,41 +63,46 @@ app.use(
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-        connectSrc: ["'self'", 'https://jalintech.com', 'https://*.jalintech.com', 'http://localhost:*'],
+        connectSrc: ["'self'", 'https:', 'http://localhost:*'],
         frameSrc: ["'self'", 'https:'],
       },
     },
   })
 );
 
-app.use((req, res, next) =>
-  cors({
-    origin(origin, callback) {
-      if (isAllowedOrigin(origin, req)) {
-        return callback(null, true);
-      }
-      const err = new Error('Origin not allowed by CORS policy');
-      err.status = 403;
-      return callback(err);
-    },
-    credentials: true,
-  })(req, res, next)
-);
+// Serve static uploads & built frontend assets without blocking module/stylesheet crossorigin requests
+app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+
+const publicWebDir = path.resolve(__dirname, '../public_web');
+const publicIndexHtml = path.join(publicWebDir, 'index.html');
+if (fs.existsSync(publicIndexHtml)) {
+  app.use(express.static(publicWebDir));
+}
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 
-// Static uploaded assets
-app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+app.use(
+  '/api',
+  (req, res, next) =>
+    cors({
+      origin(origin, callback) {
+        if (isAllowedOrigin(origin, req)) {
+          return callback(null, true);
+        }
+        const err = new Error('Origin not allowed by CORS policy');
+        err.status = 403;
+        return callback(err);
+      },
+      credentials: true,
+    })(req, res, next),
+  apiLimiter,
+  routes
+);
 
-app.use('/api', apiLimiter, routes);
-
-// Unified production serving: when built frontend is placed in backend/public_web
-const publicWebDir = path.resolve(__dirname, '../public_web');
-const publicIndexHtml = path.join(publicWebDir, 'index.html');
+// Unified production SPA fallback: when built frontend is placed in backend/public_web
 if (fs.existsSync(publicIndexHtml)) {
-  app.use(express.static(publicWebDir));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
       return next();
