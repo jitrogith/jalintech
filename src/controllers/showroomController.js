@@ -5,6 +5,78 @@ const { ClientWebsite, Category, CarBrand, CarModel, CarListing } = require('../
 const { ok, fail } = require('../utils/apiResponse');
 const { buildDefaultSocialLinks, parseSocialLinks } = require('../utils/socialMedia');
 
+const SHOWROOM_FRAME_ORDER = ['hero', 'catalog', 'credit', 'location'];
+
+function parseShowroomFrameOrder(val, fallback = SHOWROOM_FRAME_ORDER) {
+  let list = [];
+  if (Array.isArray(val)) {
+    list = val;
+  } else if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) list = parsed;
+      } catch {
+        list = trimmed.split(',').map((s) => s.trim());
+      }
+    } else if (trimmed) {
+      list = trimmed.split(',').map((s) => s.trim());
+    }
+  }
+  const clean = [];
+  for (const item of list) {
+    const key = String(item || '').trim();
+    if (SHOWROOM_FRAME_ORDER.includes(key) && !clean.includes(key)) {
+      clean.push(key);
+    }
+  }
+  const baseFallback = Array.isArray(fallback) ? fallback : SHOWROOM_FRAME_ORDER;
+  for (const key of baseFallback) {
+    if (SHOWROOM_FRAME_ORDER.includes(key) && !clean.includes(key)) {
+      clean.push(key);
+    }
+  }
+  for (const key of SHOWROOM_FRAME_ORDER) {
+    if (!clean.includes(key)) clean.push(key);
+  }
+  return clean;
+}
+
+function parseShowroomVisibilityMap(rawVis, fallbackVis = {}) {
+  const keys = ['header', ...SHOWROOM_FRAME_ORDER, 'footer'];
+  const src = rawVis && typeof rawVis === 'object' ? rawVis : {};
+  const fb = fallbackVis && typeof fallbackVis === 'object' ? fallbackVis : {};
+  const out = {};
+  for (const k of keys) {
+    if (src[k] !== undefined) out[k] = parseBool(src[k], true);
+    else if (fb[k] !== undefined) out[k] = parseBool(fb[k], true);
+    else out[k] = true;
+  }
+  return out;
+}
+
+function normalizeShowroomFrameConfig(rawFrameConfig, fallbackConfig = null) {
+  let parsed = rawFrameConfig;
+  if (typeof rawFrameConfig === 'string') {
+    try {
+      parsed = JSON.parse(rawFrameConfig);
+    } catch {
+      parsed = null;
+    }
+  }
+  const obj = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  const fb = fallbackConfig && typeof fallbackConfig === 'object' ? fallbackConfig : {};
+  const desktopOrder = parseShowroomFrameOrder(obj.desktop?.order || fb.desktop?.order, SHOWROOM_FRAME_ORDER);
+  const desktopVis = parseShowroomVisibilityMap(obj.desktop?.visibility, fb.desktop?.visibility);
+  const mobileOrder = parseShowroomFrameOrder(obj.mobile?.order || fb.mobile?.order || desktopOrder, SHOWROOM_FRAME_ORDER);
+  const mobileVis = parseShowroomVisibilityMap(obj.mobile?.visibility, fb.mobile?.visibility || desktopVis);
+  return {
+    desktop: { order: desktopOrder, visibility: desktopVis },
+    mobile: { order: mobileOrder, visibility: mobileVis },
+  };
+}
+
 const DEFAULT_SHOWROOM_CONFIG = {
   header_jargon: 'Used Car Showroom • Multi-Brand Pilihan',
   hero_badge: 'Inspeksi 160 Titik • Bebas Tabrak & Banjir',
@@ -175,6 +247,7 @@ function mergeSitePayload(site) {
     merged.social_links,
     buildDefaultSocialLinks(plain.subdomain || 'carshowroom.id')
   );
+  merged.frame_config = normalizeShowroomFrameConfig(merged.frame_config);
   return {
     ...plain,
     custom_config: merged,
@@ -333,6 +406,10 @@ async function updateSettingsAdmin(req, res, next) {
               prevConfig.social_links || buildDefaultSocialLinks(subdomain)
             )
           : parseSocialLinks(prevConfig.social_links, buildDefaultSocialLinks(subdomain)),
+      frame_config:
+        body.frame_config !== undefined
+          ? normalizeShowroomFrameConfig(body.frame_config, prevConfig.frame_config)
+          : normalizeShowroomFrameConfig(prevConfig.frame_config),
     };
 
     const companyName =

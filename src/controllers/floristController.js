@@ -1039,7 +1039,7 @@ async function adminUpdateSettings(req, res, next) {
       'qris_account_name', 'payment_instructions', 'delivery_fee', 'free_delivery_min',
       'min_lead_days', 'max_advance_days', 'instagram_url', 'tiktok_url', 'facebook_url',
       'ga_measurement_id', 'gsc_verification', 'seo_description', 'social_links_json', 'trust_items_json',
-      'bank_accounts_json', 'delivery_zones_json', 'transparency_note_id', 'transparency_note_en',
+      'frame_config_json', 'bank_accounts_json', 'delivery_zones_json', 'transparency_note_id', 'transparency_note_en',
       'pickup_fee_note_id', 'pickup_fee_note_en',
     ];
     const patch = {};

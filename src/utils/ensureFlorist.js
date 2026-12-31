@@ -197,6 +197,7 @@ async function runBootstrap() {
   await ensureColumnRaw('florist_settings', 'theme_bg', "VARCHAR(20) NULL DEFAULT '#FAF8F4'");
   await ensureColumnRaw('florist_settings', 'theme_hero_accent', "VARCHAR(20) NULL DEFAULT '#B96F78'");
   await ensureColumnRaw('florist_settings', 'trust_items_json', 'TEXT NULL');
+  await ensureColumnRaw('florist_settings', 'frame_config_json', 'TEXT NULL');
   await ensureColumnRaw('florist_settings', 'hero_image', 'VARCHAR(300) NULL');
   await ensureColumnRaw('florist_custom_menus', 'show_cta', 'TINYINT(1) NOT NULL DEFAULT 1');
   await ensureColumnRaw('florist_custom_menus', 'cta_label_id', "VARCHAR(80) NULL DEFAULT 'Lihat Katalog'");

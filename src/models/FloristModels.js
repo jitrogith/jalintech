@@ -64,6 +64,7 @@ module.exports = (sequelize) => {
       transparency_note_en: DataTypes.TEXT,
       pickup_fee_note_id: DataTypes.STRING(240),
       pickup_fee_note_en: DataTypes.STRING(240),
+      frame_config_json: DataTypes.TEXT,
     },
     { tableName: 'florist_settings', underscored: true, timestamps: true }
   );

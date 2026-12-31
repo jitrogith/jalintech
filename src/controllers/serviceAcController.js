@@ -217,6 +217,50 @@ async function ensureServiceAcSite(rawSubdomain = 'serviceac') {
   return site;
 }
 
+function parseVisibilityMap(rawVis, fallbackVis = {}) {
+  const keys = ['header', ...DEFAULT_FRAME_ORDER, 'footer'];
+  const src = rawVis && typeof rawVis === 'object' ? rawVis : {};
+  const fb = fallbackVis && typeof fallbackVis === 'object' ? fallbackVis : {};
+  const out = {};
+  for (const k of keys) {
+    if (src[k] !== undefined) out[k] = parseBool(src[k], true);
+    else if (fb[k] !== undefined) out[k] = parseBool(fb[k], true);
+    else out[k] = true;
+  }
+  return out;
+}
+
+function normalizeFrameConfig(rawFrameConfig, mergedConfig = {}) {
+  let parsed = rawFrameConfig;
+  if (typeof rawFrameConfig === 'string') {
+    try {
+      parsed = JSON.parse(rawFrameConfig);
+    } catch {
+      parsed = null;
+    }
+  }
+  const obj = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  const legacyDesktopVis = {
+    header: mergedConfig.show_header !== false,
+    hero: mergedConfig.show_hero !== false,
+    services: mergedConfig.show_services !== false,
+    estimator: mergedConfig.show_estimator !== false,
+    booking: mergedConfig.show_booking !== false,
+    portfolio: mergedConfig.show_portfolio !== false,
+    testimonials: mergedConfig.show_testimonials !== false,
+    location: mergedConfig.show_location !== false,
+    footer: mergedConfig.show_footer !== false,
+  };
+  const desktopOrder = parseFrameOrder(obj.desktop?.order || mergedConfig.frame_order, DEFAULT_FRAME_ORDER);
+  const desktopVis = parseVisibilityMap(obj.desktop?.visibility, legacyDesktopVis);
+  const mobileOrder = parseFrameOrder(obj.mobile?.order || desktopOrder, DEFAULT_FRAME_ORDER);
+  const mobileVis = parseVisibilityMap(obj.mobile?.visibility, desktopVis);
+  return {
+    desktop: { order: desktopOrder, visibility: desktopVis },
+    mobile: { order: mobileOrder, visibility: mobileVis },
+  };
+}
+
 function mergeSitePayload(site) {
   const plain = site.get ? site.get({ plain: true }) : site;
   const preset = SERVICEAC_PRESETS[plain.subdomain] || SERVICEAC_PRESETS.serviceac;
@@ -226,6 +270,7 @@ function mergeSitePayload(site) {
     ...(plain.custom_config || {}),
   };
   merged.frame_order = parseFrameOrder(merged.frame_order, DEFAULT_FRAME_ORDER);
+  merged.frame_config = normalizeFrameConfig(merged.frame_config, merged);
   merged.show_social_media =
     merged.show_social_media !== undefined ? parseBool(merged.show_social_media, true) : true;
   merged.social_links = parseSocialLinks(
@@ -587,6 +632,24 @@ async function updateSettingsAdmin(req, res, next) {
         body.seo_description !== undefined ? body.seo_description : currentConfig.seo_description,
       seo_keywords: body.seo_keywords !== undefined ? body.seo_keywords : currentConfig.seo_keywords,
     };
+
+    const normalizedFrameCfg = normalizeFrameConfig(
+      body.frame_config !== undefined ? body.frame_config : currentConfig.frame_config,
+      nextConfig
+    );
+    if (body.frame_config !== undefined) {
+      nextConfig.frame_order = normalizedFrameCfg.desktop.order;
+      nextConfig.show_header = normalizedFrameCfg.desktop.visibility.header;
+      nextConfig.show_hero = normalizedFrameCfg.desktop.visibility.hero;
+      nextConfig.show_services = normalizedFrameCfg.desktop.visibility.services;
+      nextConfig.show_estimator = normalizedFrameCfg.desktop.visibility.estimator;
+      nextConfig.show_booking = normalizedFrameCfg.desktop.visibility.booking;
+      nextConfig.show_portfolio = normalizedFrameCfg.desktop.visibility.portfolio;
+      nextConfig.show_testimonials = normalizedFrameCfg.desktop.visibility.testimonials;
+      nextConfig.show_location = normalizedFrameCfg.desktop.visibility.location;
+      nextConfig.show_footer = normalizedFrameCfg.desktop.visibility.footer;
+    }
+    nextConfig.frame_config = normalizedFrameCfg;
 
     const updates = {
       company_name: body.company_name || site.company_name,
