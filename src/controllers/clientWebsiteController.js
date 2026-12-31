@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Op } = require('sequelize');
-const { ClientWebsite, Category } = require('../models');
+const { ClientWebsite, Category, Template } = require('../models');
 const slugify = require('../utils/slugify');
 const { ok, fail } = require('../utils/apiResponse');
 const { buildDefaultSocialLinks, parseSocialLinks } = require('../utils/socialMedia');
@@ -219,6 +219,26 @@ async function create(req, res, next) {
         ? String(req.body.logo_url).trim()
         : null;
 
+    let templateMeta = {};
+    if (req.body.template_id) {
+      const tpl = await Template.findByPk(Number(req.body.template_id));
+      if (tpl) {
+        templateMeta = {
+          template_id: tpl.id,
+          template_slug: tpl.slug,
+          template_name: tpl.name,
+          template_demo_route: tpl.demo_route,
+        };
+      }
+    } else if (req.body.template_slug || req.body.template_demo_route) {
+      templateMeta = {
+        template_id: null,
+        template_slug: req.body.template_slug ? String(req.body.template_slug).trim() : null,
+        template_name: req.body.template_name ? String(req.body.template_name).trim() : null,
+        template_demo_route: req.body.template_demo_route ? String(req.body.template_demo_route).trim() : null,
+      };
+    }
+
     const created = await ClientWebsite.create({
       category_id: category.id,
       company_name: companyName,
@@ -230,6 +250,7 @@ async function create(req, res, next) {
       tagline: req.body.tagline ? String(req.body.tagline).trim() : null,
       description: req.body.description ? String(req.body.description).trim() : null,
       custom_config: {
+        ...templateMeta,
         show_social_media:
           req.body.show_social_media !== undefined ? parseBool(req.body.show_social_media, true) : true,
         social_links: parseSocialLinks(req.body.social_links, buildDefaultSocialLinks(subdomain)),
@@ -292,8 +313,31 @@ async function update(req, res, next) {
     }
 
     const prevCfg = item.custom_config && typeof item.custom_config === 'object' ? item.custom_config : {};
+    let templatePatch = {};
+    if (req.body.template_id !== undefined) {
+      if (req.body.template_id) {
+        const tpl = await Template.findByPk(Number(req.body.template_id));
+        if (tpl) {
+          templatePatch = {
+            template_id: tpl.id,
+            template_slug: tpl.slug,
+            template_name: tpl.name,
+            template_demo_route: tpl.demo_route,
+          };
+        }
+      } else {
+        templatePatch = {
+          template_id: null,
+          template_slug: null,
+          template_name: null,
+          template_demo_route: null,
+        };
+      }
+    }
+
     const nextConfig = {
       ...prevCfg,
+      ...templatePatch,
       show_social_media:
         req.body.show_social_media !== undefined
           ? parseBool(req.body.show_social_media, true)
