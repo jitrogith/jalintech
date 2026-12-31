@@ -38,6 +38,25 @@ module.exports = {
       ]);
     }
 
+    const existingClientAdmin = await queryInterface.sequelize.query(
+      'SELECT id FROM users WHERE email = :email LIMIT 1',
+      { replacements: { email: 'adminuser' }, type: queryInterface.sequelize.QueryTypes.SELECT }
+    );
+    if (existingClientAdmin.length === 0) {
+      const clientHash = await bcrypt.hash('Adminuser123#', 12);
+      await queryInterface.bulkInsert('users', [
+        {
+          name: 'Admin Website Klien',
+          email: 'adminuser',
+          password_hash: clientHash,
+          role: 'editor',
+          is_active: true,
+          created_at: new Date(),
+          updated_at: new Date(),
+        },
+      ]);
+    }
+
     const existingSettings = await queryInterface.sequelize.query(
       'SELECT id FROM website_settings LIMIT 1',
       { type: queryInterface.sequelize.QueryTypes.SELECT }

@@ -83,12 +83,13 @@ router.use(authenticate);
 router.use(authorize(['super_admin', 'admin', 'editor']));
 
 // Dashboard Overview
-router.get('/dashboard', dashboardCtrl.getOverview);
+router.get('/dashboard', authorize(['super_admin', 'admin']), dashboardCtrl.getOverview);
 
 // Templates CRUD
-router.get('/templates', templateCtrl.listAdmin);
+router.get('/templates', authorize(['super_admin', 'admin']), templateCtrl.listAdmin);
 router.post(
   '/templates',
+  authorize(['super_admin', 'admin']),
   uploadTemplate.fields([
     { name: 'cover_image', maxCount: 1 },
     { name: 'screenshots', maxCount: 6 },
@@ -97,6 +98,7 @@ router.post(
 );
 router.put(
   '/templates/:id',
+  authorize(['super_admin', 'admin']),
   uploadTemplate.fields([
     { name: 'cover_image', maxCount: 1 },
     { name: 'screenshots', maxCount: 6 },
@@ -107,27 +109,28 @@ router.delete('/templates/:id/screenshots/:imageId', authorize(['super_admin', '
 router.delete('/templates/:id', authorize(['super_admin', 'admin']), templateCtrl.remove);
 
 // Categories CRUD
-router.get('/categories', categoryCtrl.listAdmin);
-router.post('/categories', validate(categorySchema), categoryCtrl.create);
-router.put('/categories/:id', validate(categorySchema), categoryCtrl.update);
+router.get('/categories', authorize(['super_admin', 'admin']), categoryCtrl.listAdmin);
+router.post('/categories', authorize(['super_admin', 'admin']), validate(categorySchema), categoryCtrl.create);
+router.put('/categories/:id', authorize(['super_admin', 'admin']), validate(categorySchema), categoryCtrl.update);
 router.delete('/categories/:id', authorize(['super_admin', 'admin']), categoryCtrl.remove);
 
 // Services CRUD
-router.get('/services', serviceCtrl.listAdmin);
-router.post('/services', validate(serviceSchema), serviceCtrl.create);
-router.put('/services/:id', validate(serviceSchema), serviceCtrl.update);
+router.get('/services', authorize(['super_admin', 'admin']), serviceCtrl.listAdmin);
+router.post('/services', authorize(['super_admin', 'admin']), validate(serviceSchema), serviceCtrl.create);
+router.put('/services/:id', authorize(['super_admin', 'admin']), validate(serviceSchema), serviceCtrl.update);
 router.delete('/services/:id', authorize(['super_admin', 'admin']), serviceCtrl.remove);
 
 // Pricing CRUD
-router.get('/pricing', pricingCtrl.listAdmin);
-router.post('/pricing', validate(pricingSchema), pricingCtrl.create);
-router.put('/pricing/:id', validate(pricingSchema), pricingCtrl.update);
+router.get('/pricing', authorize(['super_admin', 'admin']), pricingCtrl.listAdmin);
+router.post('/pricing', authorize(['super_admin', 'admin']), validate(pricingSchema), pricingCtrl.create);
+router.put('/pricing/:id', authorize(['super_admin', 'admin']), validate(pricingSchema), pricingCtrl.update);
 router.delete('/pricing/:id', authorize(['super_admin', 'admin']), pricingCtrl.remove);
 
 // Portfolio CRUD
-router.get('/portfolio', portfolioCtrl.listAdmin);
+router.get('/portfolio', authorize(['super_admin', 'admin']), portfolioCtrl.listAdmin);
 router.post(
   '/portfolio',
+  authorize(['super_admin', 'admin']),
   uploadPortfolio.fields([
     { name: 'cover_image', maxCount: 1 },
     { name: 'images', maxCount: 6 },
@@ -136,6 +139,7 @@ router.post(
 );
 router.put(
   '/portfolio/:id',
+  authorize(['super_admin', 'admin']),
   uploadPortfolio.fields([
     { name: 'cover_image', maxCount: 1 },
     { name: 'images', maxCount: 6 },
@@ -145,19 +149,19 @@ router.put(
 router.delete('/portfolio/:id', authorize(['super_admin', 'admin']), portfolioCtrl.remove);
 
 // Inquiries Management
-router.get('/inquiries', inquiryCtrl.listAdmin);
-router.get('/inquiries/:id', inquiryCtrl.getOneAdmin);
-router.put('/inquiries/:id', validate(inquiryUpdateSchema), inquiryCtrl.updateStatus);
-router.post('/inquiries/:id/notes', validate(inquiryNoteSchema), inquiryCtrl.addNote);
+router.get('/inquiries', authorize(['super_admin', 'admin']), inquiryCtrl.listAdmin);
+router.get('/inquiries/:id', authorize(['super_admin', 'admin']), inquiryCtrl.getOneAdmin);
+router.put('/inquiries/:id', authorize(['super_admin', 'admin']), validate(inquiryUpdateSchema), inquiryCtrl.updateStatus);
+router.post('/inquiries/:id/notes', authorize(['super_admin', 'admin']), validate(inquiryNoteSchema), inquiryCtrl.addNote);
 router.delete('/inquiries/:id', authorize(['super_admin', 'admin']), inquiryCtrl.remove);
 
 // Website Settings
-router.get('/settings', settingsCtrl.getSettings);
+router.get('/settings', authorize(['super_admin', 'admin']), settingsCtrl.getSettings);
 router.put('/settings', authorize(['super_admin', 'admin']), uploadSettings.single('logo'), settingsCtrl.updateSettings);
 
 // Client Websites Builder CRUD
-router.get('/client-websites', clientWebsiteCtrl.listAdmin);
-router.post('/client-websites', uploadClientWebsite.single('logo'), clientWebsiteCtrl.create);
+router.get('/client-websites', authorize(['super_admin', 'admin']), clientWebsiteCtrl.listAdmin);
+router.post('/client-websites', authorize(['super_admin', 'admin']), uploadClientWebsite.single('logo'), clientWebsiteCtrl.create);
 router.put(
   '/client-websites/:id',
   uploadClientWebsite.fields([
@@ -169,8 +173,8 @@ router.put(
   clientWebsiteCtrl.update
 );
 router.delete('/client-websites/:id', authorize(['super_admin', 'admin']), clientWebsiteCtrl.remove);
-router.post('/client-websites/:id/export-production', clientWebsiteCtrl.exportProduction);
-router.get('/client-websites/:id/export-zip', clientWebsiteCtrl.downloadProductionZip);
+router.post('/client-websites/:id/export-production', authorize(['super_admin', 'admin']), clientWebsiteCtrl.exportProduction);
+router.get('/client-websites/:id/export-zip', authorize(['super_admin', 'admin']), clientWebsiteCtrl.downloadProductionZip);
 
 // Car Showroom Management (Settings, Brands, Models, Listings)
 router.get('/showroom/settings', showroomCtrl.getSettingsAdmin);
@@ -186,16 +190,16 @@ router.put(
 router.get('/showroom/brands', showroomCtrl.listBrandsAdmin);
 router.post('/showroom/brands', showroomCtrl.createBrand);
 router.put('/showroom/brands/:id', showroomCtrl.updateBrand);
-router.delete('/showroom/brands/:id', authorize(['super_admin', 'admin']), showroomCtrl.deleteBrand);
+router.delete('/showroom/brands/:id', showroomCtrl.deleteBrand);
 
 router.post('/showroom/models', showroomCtrl.createModel);
 router.put('/showroom/models/:id', showroomCtrl.updateModel);
-router.delete('/showroom/models/:id', authorize(['super_admin', 'admin']), showroomCtrl.deleteModel);
+router.delete('/showroom/models/:id', showroomCtrl.deleteModel);
 
 router.get('/showroom/listings', showroomCtrl.listListingsAdmin);
 router.post('/showroom/listings', uploadShowroom.single('image'), showroomCtrl.createListing);
 router.put('/showroom/listings/:id', uploadShowroom.single('image'), showroomCtrl.updateListing);
-router.delete('/showroom/listings/:id', authorize(['super_admin', 'admin']), showroomCtrl.deleteListing);
+router.delete('/showroom/listings/:id', showroomCtrl.deleteListing);
 
 // ServiceAC Management (Overview, Settings, Services, Portfolios, Testimonials, Customers, Requests Report)
 router.get('/serviceac/overview', serviceAcCtrl.getOverviewAdmin);
@@ -212,27 +216,27 @@ router.put(
 router.get('/serviceac/services', serviceAcCtrl.listServicesAdmin);
 router.post('/serviceac/services', uploadServiceAc.single('image'), serviceAcCtrl.createService);
 router.put('/serviceac/services/:id', uploadServiceAc.single('image'), serviceAcCtrl.updateService);
-router.delete('/serviceac/services/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteService);
+router.delete('/serviceac/services/:id', serviceAcCtrl.deleteService);
 
 router.get('/serviceac/portfolios', serviceAcCtrl.listPortfoliosAdmin);
 router.post('/serviceac/portfolios', uploadServiceAc.single('image'), serviceAcCtrl.createPortfolio);
 router.put('/serviceac/portfolios/:id', uploadServiceAc.single('image'), serviceAcCtrl.updatePortfolio);
-router.delete('/serviceac/portfolios/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deletePortfolio);
+router.delete('/serviceac/portfolios/:id', serviceAcCtrl.deletePortfolio);
 
 router.get('/serviceac/testimonials', serviceAcCtrl.listTestimonialsAdmin);
 router.post('/serviceac/testimonials', validate(serviceAcTestimonialSchema), serviceAcCtrl.createTestimonial);
 router.put('/serviceac/testimonials/:id', validate(serviceAcTestimonialSchema), serviceAcCtrl.updateTestimonial);
-router.delete('/serviceac/testimonials/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteTestimonial);
+router.delete('/serviceac/testimonials/:id', serviceAcCtrl.deleteTestimonial);
 
 router.get('/serviceac/customers', serviceAcCtrl.listCustomersAdmin);
 router.post('/serviceac/customers', validate(serviceAcCustomerSchema), serviceAcCtrl.createCustomer);
 router.put('/serviceac/customers/:id', validate(serviceAcCustomerSchema), serviceAcCtrl.updateCustomer);
-router.delete('/serviceac/customers/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteCustomer);
+router.delete('/serviceac/customers/:id', serviceAcCtrl.deleteCustomer);
 
 router.get('/serviceac/requests', serviceAcCtrl.listRequestsAdmin);
 router.get('/serviceac/requests/export', serviceAcCtrl.exportRequestsCsv);
 router.put('/serviceac/requests/:id', serviceAcCtrl.updateRequestAdmin);
-router.delete('/serviceac/requests/:id', authorize(['super_admin', 'admin']), serviceAcCtrl.deleteRequestAdmin);
+router.delete('/serviceac/requests/:id', serviceAcCtrl.deleteRequestAdmin);
 
 // EcomFlorist1 Owner Admin Management
 router.use('/florist', floristReadyMiddleware);
@@ -252,10 +256,10 @@ router.get('/florist/products', floristCtrl.adminListProducts);
 router.post('/florist/products/bulk-import', uploadFloristBulk.array('images', 150), floristCtrl.adminBulkImportProducts);
 router.post('/florist/products', uploadFlorist.array('images', 6), floristCtrl.adminCreateProduct);
 router.put('/florist/products/:id', uploadFlorist.array('images', 6), floristCtrl.adminUpdateProduct);
-router.delete('/florist/products/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteProduct);
+router.delete('/florist/products/:id', floristCtrl.adminDeleteProduct);
 router.get('/florist/categories', floristCtrl.adminListCategories);
 router.post('/florist/categories', uploadFlorist.single('image'), floristCtrl.adminCreateCategory);
-router.delete('/florist/categories/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteCategory);
+router.delete('/florist/categories/:id', floristCtrl.adminDeleteCategory);
 router.get('/florist/orders', floristCtrl.adminListOrders);
 router.post('/florist/orders/:id/verify-payment', floristCtrl.adminVerifyPayment);
 router.post('/florist/orders/:id/reject-payment', floristCtrl.adminRejectPayment);
@@ -273,10 +277,10 @@ router.get('/florist/reports/export', floristCtrl.adminExportCsv);
 router.get('/florist/testimonials', floristCtrl.adminListTestimonials);
 router.post('/florist/testimonials', floristCtrl.adminCreateTestimonial);
 router.put('/florist/testimonials/:id', floristCtrl.adminUpdateTestimonial);
-router.delete('/florist/testimonials/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteTestimonial);
+router.delete('/florist/testimonials/:id', floristCtrl.adminDeleteTestimonial);
 router.get('/florist/custom-menus', floristCtrl.adminListCustomMenus);
 router.post('/florist/custom-menus', uploadFlorist.single('image'), floristCtrl.adminCreateCustomMenu);
 router.put('/florist/custom-menus/:id', uploadFlorist.single('image'), floristCtrl.adminUpdateCustomMenu);
-router.delete('/florist/custom-menus/:id', authorize(['super_admin', 'admin']), floristCtrl.adminDeleteCustomMenu);
+router.delete('/florist/custom-menus/:id', floristCtrl.adminDeleteCustomMenu);
 
 module.exports = router;

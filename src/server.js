@@ -1,12 +1,17 @@
 const env = require('./config/env');
 const { sequelize } = require('./models');
 const { ensureFloristReady } = require('./utils/ensureFlorist');
+const { ensureClientAdminUser } = require('./utils/ensureClientAdminUser');
 const app = require('./app');
 
 async function start() {
   try {
     await sequelize.authenticate();
     console.log(`[DB] Connected to MySQL database "${env.db.name}" at ${env.db.host}:${env.db.port}`);
+
+    ensureClientAdminUser().catch((err) => {
+      console.error('[Auth Auto-Init Warning]', err.message);
+    });
 
     ensureFloristReady().catch((err) => {
       console.error('[Florist Auto-Init Warning]', err.message);

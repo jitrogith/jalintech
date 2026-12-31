@@ -3,6 +3,10 @@ const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { sequelize, ClientWebsite, Category, Template } = require('../models');
+const {
+  CLIENT_ADMIN_USERNAME,
+  CLIENT_ADMIN_PASSWORD,
+} = require('../utils/ensureClientAdminUser');
 
 const SHOWROOM_SLUGS = new Set(['carshowroom', 'carshowroom1', 'carshowroom2', 'carshowroom3']);
 const SERVICEAC_SLUGS = new Set(['serviceac', 'serviceac1', 'serviceac2', 'serviceac3']);
@@ -125,7 +129,7 @@ function buildInsertSql(tableName, rows) {
 
 async function generateClientDatabaseSql({ site, chosenDemoKey, safeSubdomain }) {
   const now = new Date();
-  const passwordHash = await bcrypt.hash(safeSubdomain, 12);
+  const passwordHash = await bcrypt.hash(CLIENT_ADMIN_PASSWORD, 12);
   const cfg = site.custom_config && typeof site.custom_config === 'object' ? site.custom_config : {};
   const isFlorist = FLORIST_SLUGS.has(chosenDemoKey);
   const isShowroom = SHOWROOM_SLUGS.has(chosenDemoKey);
@@ -189,13 +193,13 @@ async function generateClientDatabaseSql({ site, chosenDemoKey, safeSubdomain })
     }
   }
 
-  // 1. Single client admin user (username & password = subdomain)
+  // 1. Single client admin user (adminuser / Adminuser123#)
   lines.push(
     buildInsertSql('users', [
       {
         id: 1,
         name: site.company_name,
-        email: safeSubdomain,
+        email: CLIENT_ADMIN_USERNAME,
         password_hash: passwordHash,
         role: 'super_admin',
         is_active: 1,
@@ -547,8 +551,8 @@ async function exportClientWebsiteToProduction(clientWebsiteId) {
     ``,
     `# Akun Admin Awal Website Klien`,
     `ADMIN_NAME=${site.company_name}`,
-    `ADMIN_EMAIL=${safeSubdomain}`,
-    `ADMIN_PASSWORD=${safeSubdomain}`,
+    `ADMIN_EMAIL=${CLIENT_ADMIN_USERNAME}`,
+    `ADMIN_PASSWORD=${CLIENT_ADMIN_PASSWORD}`,
     ``,
     `# Ganti/tambahkan domain resmi klien (pisah koma)`,
     `CORS_ORIGINS=https://${safeSubdomain}.jalintech.com,https://domainklien.com,https://www.domainklien.com`,
@@ -569,8 +573,8 @@ async function exportClientWebsiteToProduction(clientWebsiteId) {
     `Diekspor pada     : ${new Date().toISOString()}`,
     ``,
     `KREDENSIAL LOGIN ADMIN AWAL (/admin):`,
-    `- Username : ${safeSubdomain}`,
-    `- Password : ${safeSubdomain}`,
+    `- Username : ${CLIENT_ADMIN_USERNAME}`,
+    `- Password : ${CLIENT_ADMIN_PASSWORD}`,
     `(Disarankan segera ganti password setelah serah terima ke klien).`,
     ``,
     `LANGKAH DEPLOY KE HOSTING & DOMAIN BARU KLIEN (mis. www.abc.com):`,
@@ -606,8 +610,8 @@ async function exportClientWebsiteToProduction(clientWebsiteId) {
     relative_path: `production/${safeSubdomain}`,
     file_count: stats.fileCount,
     total_bytes: stats.totalBytes,
-    admin_username: safeSubdomain,
-    admin_password: safeSubdomain,
+    admin_username: CLIENT_ADMIN_USERNAME,
+    admin_password: CLIENT_ADMIN_PASSWORD,
     exported_at: new Date().toISOString(),
   };
 }
