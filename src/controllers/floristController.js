@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { Op } = require('sequelize');
 const env = require('../config/env');
+const { COOKIE_NAME } = require('../utils/jwt');
 const {
   sequelize,
   FloristSetting,
@@ -91,7 +92,7 @@ function setCustomerCookies(res, customer, deviceToken) {
 function checkIsAdmin(req) {
   const authHeader = req.headers.authorization;
   const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
-  const token = req.cookies?.token || req.cookies?.jt_token || bearer;
+  const token = req.cookies?.[COOKIE_NAME] || req.cookies?.token || req.cookies?.jt_token || bearer;
   if (!token) return false;
   try {
     const payload = jwt.verify(token, env.jwtSecret);
