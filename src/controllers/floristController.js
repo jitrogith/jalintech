@@ -162,11 +162,44 @@ function addGuestOrderCookie(req, res, orderNumber) {
   });
 }
 
+function computeTrackingToken(orderNumber = '') {
+  const upper = String(orderNumber || '').trim().toUpperCase();
+  if (!upper) return '';
+  return crypto
+    .createHmac('sha256', env.jwtSecret)
+    .update(`flr-track:${upper}`)
+    .digest('hex')
+    .slice(0, 16);
+}
+
+function verifyTrackingToken(orderNumber, token) {
+  const expected = computeTrackingToken(orderNumber);
+  const provided = String(token || '').trim().toLowerCase();
+  if (!expected || !provided || expected.length !== provided.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(expected, 'utf8'), Buffer.from(provided, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+function attachTrackingToken(orderOrList) {
+  const addOne = (item) => {
+    if (!item) return item;
+    const plain = typeof item.toJSON === 'function' ? item.toJSON() : { ...item };
+    plain.tracking_token = computeTrackingToken(plain.order_number);
+    return plain;
+  };
+  return Array.isArray(orderOrList) ? orderOrList.map(addOne) : addOne(orderOrList);
+}
+
 function canAccessOrder(req, order) {
   if (!order) return false;
   if (checkIsAdmin(req)) return true;
   const cust = getCustomerFromReq(req);
   if (cust && order.customer_id && Number(cust.id) === Number(order.customer_id)) return true;
+  const tokenParam = req.query?.t || req.body?.t || '';
+  if (verifyTrackingToken(order.order_number, tokenParam)) return true;
   const guestOrders = getGuestOrderNumbers(req);
   return guestOrders.includes(String(order.order_number || '').toUpperCase());
 }
@@ -554,7 +587,7 @@ async function placeOrder(req, res, next) {
     const dup = await FloristOrder.findOne({ where: dupWhere });
     if (dup) {
       if (isGuestOrder) addGuestOrderCookie(req, res, dup.order_number);
-      return res.json({ success: true, data: dup });
+      return res.json({ success: true, data: attachTrackingToken(dup) });
     }
   }
 
@@ -700,7 +733,7 @@ async function placeOrder(req, res, next) {
 
     await t.commit();
     if (isGuestOrder) addGuestOrderCookie(req, res, order.order_number);
-    res.status(201).json({ success: true, data: order });
+    res.status(201).json({ success: true, data: attachTrackingToken(order) });
   } catch (err) {
     await t.rollback();
     if (savedLogoName) {
@@ -753,7 +786,7 @@ async function trackGuestOrder(req, res, next) {
     }
 
     addGuestOrderCookie(req, res, order.order_number);
-    res.json({ success: true, data: order });
+    res.json({ success: true, data: attachTrackingToken(order) });
   } catch (err) {
     next(err);
   }
@@ -776,7 +809,7 @@ async function listCustomerOrders(req, res, next) {
         ],
         order: [['created_at', 'DESC']],
       });
-      return res.json({ success: true, data: orders });
+      return res.json({ success: true, data: attachTrackingToken(orders) });
     }
 
     const where = { customer_id: cust.id };
@@ -789,7 +822,7 @@ async function listCustomerOrders(req, res, next) {
       ],
       order: [['created_at', 'DESC']],
     });
-    res.json({ success: true, data: orders });
+    res.json({ success: true, data: attachTrackingToken(orders) });
   } catch (err) {
     next(err);
   }
@@ -816,7 +849,10 @@ async function getCustomerOrderDetail(req, res, next) {
     if (!canAccessOrder(req, order)) {
       return res.status(401).json({ success: false, message: 'Masukkan Nomor Pesanan & Nomor WA untuk membuka detail.' });
     }
-    res.json({ success: true, data: order });
+    if (verifyTrackingToken(order.order_number, req.query?.t || '')) {
+      addGuestOrderCookie(req, res, order.order_number);
+    }
+    res.json({ success: true, data: attachTrackingToken(order) });
   } catch (err) {
     next(err);
   }
@@ -1539,7 +1575,7 @@ async function adminListOrders(req, res, next) {
         [{ model: FloristStatusHistory, as: 'history' }, 'id', 'ASC'],
       ],
     });
-    res.json({ success: true, data: orders });
+    res.json({ success: true, data: attachTrackingToken(orders) });
   } catch (err) {
     next(err);
   }
