@@ -267,16 +267,26 @@ async function create(req, res, next) {
 }
 
 async function update(req, res, next) {
+  const uploadedLogoFile = req.file || req.files?.logo?.[0] || null;
+  const uploadedQrisFile = req.files?.qris_image?.[0] || null;
+  const uploadedHeroFile = req.files?.hero_image?.[0] || null;
+  const uploadedAboutFile = req.files?.about_image?.[0] || null;
+  const cleanupUploaded = () => {
+    [uploadedLogoFile, uploadedQrisFile, uploadedHeroFile, uploadedAboutFile].forEach((f) => {
+      if (f) removeUploadedLogo(`/uploads/client-websites/${f.filename}`);
+    });
+  };
+
   try {
     const item = await ClientWebsite.findByPk(req.params.id);
     if (!item) {
-      if (req.file) removeUploadedLogo(`/uploads/client-websites/${req.file.filename}`);
+      cleanupUploaded();
       return fail(res, 'Client website not found', 404);
     }
 
     const errors = validatePayload(req.body, true);
     if (errors.length > 0) {
-      if (req.file) removeUploadedLogo(`/uploads/client-websites/${req.file.filename}`);
+      cleanupUploaded();
       return fail(res, errors[0].message, 400, errors);
     }
 
@@ -284,7 +294,7 @@ async function update(req, res, next) {
     if (req.body.category_id !== undefined) {
       const category = await Category.findByPk(Number(req.body.category_id));
       if (!category) {
-        if (req.file) removeUploadedLogo(`/uploads/client-websites/${req.file.filename}`);
+        cleanupUploaded();
         return fail(res, 'Selected category does not exist', 400);
       }
       categoryId = category.id;
@@ -302,9 +312,9 @@ async function update(req, res, next) {
     }
 
     let nextLogoUrl = item.logo_url;
-    if (req.file) {
+    if (uploadedLogoFile) {
       removeUploadedLogo(item.logo_url);
-      nextLogoUrl = `/uploads/client-websites/${req.file.filename}`;
+      nextLogoUrl = `/uploads/client-websites/${uploadedLogoFile.filename}`;
     } else if (parseBool(req.body.remove_logo, false)) {
       removeUploadedLogo(item.logo_url);
       nextLogoUrl = null;
@@ -335,9 +345,39 @@ async function update(req, res, next) {
       }
     }
 
+    let nextFloristSettings = prevCfg.florist_settings && typeof prevCfg.florist_settings === 'object'
+      ? { ...prevCfg.florist_settings }
+      : undefined;
+    if (req.body.florist_settings !== undefined) {
+      let incomingFlorist = req.body.florist_settings;
+      if (typeof incomingFlorist === 'string') {
+        try {
+          incomingFlorist = JSON.parse(incomingFlorist);
+        } catch {
+          incomingFlorist = {};
+        }
+      }
+      if (incomingFlorist && typeof incomingFlorist === 'object' && !Array.isArray(incomingFlorist)) {
+        nextFloristSettings = { ...(nextFloristSettings || {}), ...incomingFlorist };
+      }
+    }
+    if (uploadedQrisFile) {
+      removeUploadedLogo(nextFloristSettings?.qris_image);
+      nextFloristSettings = { ...(nextFloristSettings || {}), qris_image: `/uploads/client-websites/${uploadedQrisFile.filename}` };
+    }
+    if (uploadedHeroFile) {
+      removeUploadedLogo(nextFloristSettings?.hero_image);
+      nextFloristSettings = { ...(nextFloristSettings || {}), hero_image: `/uploads/client-websites/${uploadedHeroFile.filename}` };
+    }
+    if (uploadedAboutFile) {
+      removeUploadedLogo(nextFloristSettings?.about_image);
+      nextFloristSettings = { ...(nextFloristSettings || {}), about_image: `/uploads/client-websites/${uploadedAboutFile.filename}` };
+    }
+
     const nextConfig = {
       ...prevCfg,
       ...templatePatch,
+      ...(nextFloristSettings !== undefined ? { florist_settings: nextFloristSettings } : {}),
       show_social_media:
         req.body.show_social_media !== undefined
           ? parseBool(req.body.show_social_media, true)
@@ -382,7 +422,7 @@ async function update(req, res, next) {
     const fullRecord = await ClientWebsite.findByPk(item.id, { include: [categoryInclude] });
     return ok(res, normalizeSiteConfig(fullRecord), 'Client website updated successfully');
   } catch (err) {
-    if (req.file) removeUploadedLogo(`/uploads/client-websites/${req.file.filename}`);
+    cleanupUploaded();
     next(err);
   }
 }

@@ -158,7 +158,16 @@ router.put('/settings', authorize(['super_admin', 'admin']), uploadSettings.sing
 // Client Websites Builder CRUD
 router.get('/client-websites', clientWebsiteCtrl.listAdmin);
 router.post('/client-websites', uploadClientWebsite.single('logo'), clientWebsiteCtrl.create);
-router.put('/client-websites/:id', uploadClientWebsite.single('logo'), clientWebsiteCtrl.update);
+router.put(
+  '/client-websites/:id',
+  uploadClientWebsite.fields([
+    { name: 'logo', maxCount: 1 },
+    { name: 'qris_image', maxCount: 1 },
+    { name: 'hero_image', maxCount: 1 },
+    { name: 'about_image', maxCount: 1 },
+  ]),
+  clientWebsiteCtrl.update
+);
 router.delete('/client-websites/:id', authorize(['super_admin', 'admin']), clientWebsiteCtrl.remove);
 
 // Car Showroom Management (Settings, Brands, Models, Listings)
