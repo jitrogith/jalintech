@@ -277,7 +277,8 @@ async function generateClientDatabaseSql({ site, chosenDemoKey, safeSubdomain })
     if (setRows.length > 0) {
       const clientFlorist =
         cfg.florist_settings && typeof cfg.florist_settings === 'object' ? cfg.florist_settings : {};
-      const mergedRow = {
+      const validCols = new Set(Object.keys(setRows[0]));
+      const rawMerged = {
         ...setRows[0],
         ...clientFlorist,
         id: setRows[0].id,
@@ -298,7 +299,13 @@ async function generateClientDatabaseSql({ site, chosenDemoKey, safeSubdomain })
         social_links_json: cfg.social_links
           ? JSON.stringify(cfg.social_links)
           : setRows[0].social_links_json,
+        created_at: setRows[0].created_at,
+        updated_at: now,
       };
+      const mergedRow = {};
+      for (const col of validCols) {
+        mergedRow[col] = rawMerged[col];
+      }
       lines.push(buildInsertSql('florist_settings', [mergedRow]));
     }
 
