@@ -68,6 +68,13 @@ const DEFAULT_CONFIG = {
   header_jargon: 'Layanan Service AC Profesional & Bergaransi',
   hero_badge_enabled: true,
   hero_badge_text: 'Garansi Resmi 30 Hari • Area Jakarta Selatan & Jabodetabek',
+  hero_title: 'AC Dingin Maksimal, Teknisi Datang Tepat Waktu & Tarif Transparan',
+  hero_stat_1_value: '30 Hari',
+  hero_stat_1_label: 'Garansi Pengerjaan',
+  hero_stat_2_value: '4.9 ★',
+  hero_stat_2_label: '340+ Ulasan Google',
+  hero_stat_3_value: '< 2 Jam',
+  hero_stat_3_label: 'Respon Teknisi Siaga',
   theme_color: '#0284c7',
   frame_order: DEFAULT_FRAME_ORDER,
   show_header: true,
@@ -118,6 +125,7 @@ const SERVICEAC_PRESETS = {
     custom_config: {
       header_jargon: 'Layanan AC Rumah Tangga & Apartemen',
       hero_badge_text: 'Garansi Resmi 30 Hari • Teknisi Berpengalaman & Rapi',
+      hero_title: 'Rumah Sejuk & Sehat dengan Teknisi yang Bersih & Tepat Waktu',
       theme_color: '#d97706',
       hero_image_url: '/assets/serviceac/gal-cuci-rumah.webp',
       gbp_place_name: 'SejukRumah AC Care Official',
@@ -129,6 +137,7 @@ const SERVICEAC_PRESETS = {
     custom_config: {
       header_jargon: 'Commercial & Residential HVAC Engineering',
       hero_badge_text: 'ISO-Grade Diagnostics • Garansi 30 Hari & Faktur Resmi',
+      hero_title: 'PRECISION HVAC SERVICE, INSTALLATION & MAINTENANCE.',
       theme_color: '#1d4ed8',
       hero_image_url: '/assets/serviceac/gal-servis-kantor.webp',
       gbp_place_name: 'AeroCool Technical Studio Workshop',
@@ -140,6 +149,7 @@ const SERVICEAC_PRESETS = {
     custom_config: {
       header_jargon: 'Portal Service AC Express & Terjamin',
       hero_badge_text: 'Siaga Harian Jabodetabek • Harga Transparan Sejak Awal',
+      hero_title: 'Cari Layanan AC, Cek Tarif Pasti & Pesan Teknisi Seketika',
       theme_color: '#0d9488',
       hero_image_url: '/assets/serviceac/gal-pasang-baru.webp',
       gbp_place_name: 'BursaServiceAC Express Hub',
@@ -565,6 +575,31 @@ async function updateSettingsAdmin(req, res, next) {
           : currentConfig.hero_badge_enabled,
       hero_badge_text:
         body.hero_badge_text !== undefined ? body.hero_badge_text : currentConfig.hero_badge_text,
+      hero_title: body.hero_title !== undefined ? body.hero_title : currentConfig.hero_title,
+      hero_stat_1_value:
+        body.hero_stat_1_value !== undefined
+          ? body.hero_stat_1_value
+          : currentConfig.hero_stat_1_value,
+      hero_stat_1_label:
+        body.hero_stat_1_label !== undefined
+          ? body.hero_stat_1_label
+          : currentConfig.hero_stat_1_label,
+      hero_stat_2_value:
+        body.hero_stat_2_value !== undefined
+          ? body.hero_stat_2_value
+          : currentConfig.hero_stat_2_value,
+      hero_stat_2_label:
+        body.hero_stat_2_label !== undefined
+          ? body.hero_stat_2_label
+          : currentConfig.hero_stat_2_label,
+      hero_stat_3_value:
+        body.hero_stat_3_value !== undefined
+          ? body.hero_stat_3_value
+          : currentConfig.hero_stat_3_value,
+      hero_stat_3_label:
+        body.hero_stat_3_label !== undefined
+          ? body.hero_stat_3_label
+          : currentConfig.hero_stat_3_label,
       theme_color: body.theme_color !== undefined ? body.theme_color : currentConfig.theme_color,
       frame_order:
         body.frame_order !== undefined
